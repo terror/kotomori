@@ -6,6 +6,8 @@ pub(crate) struct CommandTool {
   pub(crate) command: String,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub(crate) cwd: Option<PathBuf>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub(crate) timeout_seconds: Option<u64>,
 }
 
 impl Display for CommandTool {
@@ -37,6 +39,11 @@ impl ToolCall for CommandTool {
       .as_ref()
       .map(|cwd| ("cwd", cwd.display().to_string()))
       .into_iter()
+      .chain(
+        self
+          .timeout_seconds
+          .map(|seconds| ("timeout", format!("{seconds}s"))),
+      )
       .collect()
   }
 }
@@ -44,6 +51,19 @@ impl ToolCall for CommandTool {
 #[cfg(test)]
 mod tests {
   use {super::*, serde_json::json};
+
+  #[test]
+  fn details() {
+    assert_eq!(
+      CommandTool {
+        command: "foo".into(),
+        cwd: Some("bar".into()),
+        timeout_seconds: Some(60),
+      }
+      .details(),
+      [("cwd", "bar".into()), ("timeout", "60s".into())],
+    );
+  }
 
   #[test]
   fn tool_parameters_are_derived_from_type() {
@@ -56,6 +76,11 @@ mod tests {
         "properties": {
           "command": {"type": "string"},
           "cwd": {"type": ["string", "null"]},
+          "timeout_seconds": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": ["integer", "null"],
+          },
         },
         "required": ["command"],
         "additionalProperties": false,

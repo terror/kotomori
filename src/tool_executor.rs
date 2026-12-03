@@ -30,7 +30,10 @@ impl ToolExecutor {
             .join(tool.cwd.as_deref().unwrap_or(Path::new("."))),
         );
 
-        self.command_executor.execute(command).await
+        self
+          .command_executor
+          .execute(command, tool.timeout_seconds.map(Duration::from_secs))
+          .await
       }
     }
   }
@@ -64,6 +67,7 @@ mod tests {
           .execute(&ToolInvocationKind::Command(CommandTool {
             command: if cfg!(windows) { "type bar" } else { "cat bar" }.into(),
             cwd,
+            timeout_seconds: None,
           }))
           .await,
         ToolResult {
