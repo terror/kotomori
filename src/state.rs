@@ -339,8 +339,7 @@ impl State {
     self
       .queued_inputs
       .pop_front()
-      .map(|input| vec![self.run(input)])
-      .unwrap_or_default()
+      .map_or_default(|input| vec![self.run(input)])
   }
 
   fn submit(&mut self, action: &Action) -> Vec<Effect> {
