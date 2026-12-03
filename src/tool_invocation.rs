@@ -56,6 +56,7 @@ mod tests {
         kind: ToolInvocationKind::Command(CommandTool {
           command: "bar baz".into(),
           cwd: None,
+          timeout_seconds: None,
         }),
         protocol,
       },

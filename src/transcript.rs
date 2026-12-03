@@ -115,6 +115,7 @@ mod tests {
               ToolInvocationKind::Command(CommandTool {
                 command: "bar".into(),
                 cwd: None,
+                timeout_seconds: None,
               }),
             )
             .protocol,

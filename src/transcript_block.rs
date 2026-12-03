@@ -6,7 +6,7 @@ pub(crate) enum TranscriptBlock<'a> {
   Raw(String),
   Reasoning(Cow<'a, str>),
   Tool {
-    invocation: ToolInvocation,
+    invocation: Box<ToolInvocation>,
     result: Option<&'a ToolResult>,
   },
 }
@@ -45,7 +45,7 @@ impl<'a> TranscriptBlock<'a> {
       AssistantContent::ToolCall(call) => {
         Some(match ToolInvocationKind::decode(call.clone()) {
           Ok(invocation) => Self::Tool {
-            invocation,
+            invocation: Box::new(invocation),
             result: following
               .iter()
               .map_while(|entry| match entry {
@@ -90,12 +90,16 @@ mod tests {
         ToolInvocationKind::Command(CommandTool {
           command: "bar".into(),
           cwd: None,
+          timeout_seconds: None,
         }),
       );
 
       let (content, expected) = (
         [AssistantContent::ToolCall(invocation.protocol.clone())],
-        [TranscriptBlock::Tool { invocation, result }],
+        [TranscriptBlock::Tool {
+          invocation: Box::new(invocation),
+          result,
+        }],
       );
 
       assert_eq!(
