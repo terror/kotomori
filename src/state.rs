@@ -359,13 +359,16 @@ impl State {
       return self.handle_command(command, arguments);
     }
 
-    if trimmed.starts_with('/') {
+    if trimmed.strip_prefix('/').is_some_and(|input| {
+      input
+        .split(char::is_whitespace)
+        .next()
+        .is_some_and(|name| !name.contains('/'))
+    }) {
       if trimmed.len() > 1 {
         self.session.transcript.push(TranscriptEntry::Notice(format!(
           "Unrecognized command '{trimmed}'. Type \"/\" for a list of supported commands."
         )));
-
-        self.reset_input();
       }
 
       return Vec::new();
@@ -631,6 +634,48 @@ mod tests {
           run_id: 0
         }
       ]
+    );
+  }
+
+  #[test]
+  fn slash_input() {
+    #[track_caller]
+    fn case(input: &str, effects: &[Effect], entries: &[TranscriptEntry]) {
+      let mut state = State::new(Session::new(
+        &Settings {
+          directory: "foo".into(),
+          model: "mock:local".parse().unwrap(),
+          prompt: Some(input.into()),
+          yolo: false,
+        },
+        0,
+      ));
+
+      assert_eq!(state.handle_event(Event::Action(Action::Submit)), effects);
+      assert_eq!(state.session.transcript.entries, entries);
+    }
+
+    let message =
+      Message::User(vec![UserMessageContent::Text("/foo/bar baz".into())]);
+
+    case(
+      "/foo/bar baz",
+      &[
+        Effect::SaveSession,
+        Effect::RunAgent {
+          messages: vec![message.clone()],
+          run_id: 0,
+        },
+      ],
+      &[TranscriptEntry::Message(message)],
+    );
+
+    case(
+      "/foo bar",
+      &[],
+      &[TranscriptEntry::Notice(
+        "Unrecognized command '/foo bar'. Type \"/\" for a list of supported commands.".into(),
+      )],
     );
   }
 

@@ -406,24 +406,7 @@ fn unknown_command() -> Result {
 
         Unrecognized command '/foobar'. Type \"/\" for a list of supported commands.
 
-        │
-
-        mock · local · \
-        "
-      })
-      .submit("foo")
-      .expect_screen_contains(indoc! {
-        "
-
-        Type a prompt. Press Ctrl-C to quit.
-
-        Unrecognized command '/foobar'. Type \"/\" for a list of supported commands.
-
-        │ foo
-
-        queued for mock:local: foo
-
-        │
+        │ /foobar
 
         mock · local · \
         "
