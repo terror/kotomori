@@ -344,6 +344,41 @@ fn command_quits() -> Result {
 }
 
 #[test]
+fn command_clear_preserves_saved_session() -> Result {
+  let state = tempfile::Builder::new()
+    .prefix("kotomori-state")
+    .tempdir()?;
+
+  let workspace = tempfile::Builder::new()
+    .prefix("kotomori-workspace")
+    .tempdir()?;
+
+  let state = state.path().to_str().unwrap();
+
+  Test::new()
+    .cwd(workspace.path())
+    .env("KOTOMORI_HOME", state)
+    .model("mock:local")
+    .submit("foo")
+    .expect_screen_contains("queued for mock:local: foo")
+    .submit("/clear")
+    .submit("bar")
+    .expect_screen_contains("queued for mock:local: bar")
+    .quit()
+    .run()?;
+
+  Test::new()
+    .cwd(workspace.path())
+    .env("KOTOMORI_HOME", state)
+    .argument("resume")
+    .expect_screen_contains("> bar  mock:local")
+    .submit("foo")
+    .expect_screen_contains("queued for mock:local: foo")
+    .quit()
+    .run()
+}
+
+#[test]
 fn command_rename_persists() -> Result {
   let state = tempfile::Builder::new()
     .prefix("kotomori-state")

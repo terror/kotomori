@@ -96,16 +96,19 @@ impl State {
   ) -> Vec<Effect> {
     let effects = match command {
       Command::Clear => {
-        let interrupt_agent = self.run.take().is_some();
-
-        self.session.transcript.clear();
         self.composer.clear_history();
         self.queued_inputs.clear();
 
-        if interrupt_agent {
-          vec![Effect::InterruptAgent, Effect::SaveSession]
+        if self.run.is_some() {
+          self.finish_run(Some(TranscriptEntry::Interrupted));
+
+          vec![
+            Effect::InterruptAgent,
+            Effect::SaveSession,
+            Effect::NewSession,
+          ]
         } else {
-          vec![Effect::SaveSession]
+          vec![Effect::NewSession]
         }
       }
       Command::Copy => {
