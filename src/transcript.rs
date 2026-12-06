@@ -6,10 +6,6 @@ pub(crate) struct Transcript {
 }
 
 impl Transcript {
-  pub(crate) fn clear(&mut self) {
-    self.entries.clear();
-  }
-
   pub(crate) fn interrupt_pending_calls(&mut self) {
     let Some((index, TranscriptEntry::Message(Message::Agent(message)))) = self
       .entries

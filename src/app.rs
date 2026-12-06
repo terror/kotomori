@@ -50,6 +50,13 @@ impl App {
           agent.interrupt();
         }
       }
+      Effect::NewSession => {
+        let Screen::Session(state) = &mut self.screen else {
+          return Ok(());
+        };
+
+        state.session = Session::new(&state.session.settings, now()?);
+      }
       Effect::RunAgent { messages, run_id } => {
         if let Some(agent) = &mut self.agent {
           agent.spawn(run_id, messages);
