@@ -417,6 +417,7 @@ mod tests {
       ToolInvocationKind::Command(CommandTool {
         command: "bar".into(),
         cwd: None,
+        timeout_seconds: None,
       }),
     );
 
@@ -461,6 +462,7 @@ mod tests {
         ToolInvocationKind::Command(CommandTool {
           command: "bar".into(),
           cwd: None,
+          timeout_seconds: None,
         }),
       ));
 
@@ -505,6 +507,7 @@ mod tests {
         ToolInvocationKind::Command(CommandTool {
           command: "bar".into(),
           cwd: None,
+          timeout_seconds: None,
         }),
       ));
 
@@ -523,6 +526,7 @@ mod tests {
   }
 
   #[test]
+  #[allow(clippy::too_many_lines)]
   fn completed_messages_survive_resumption() {
     let settings = Settings {
       directory: "foo".into(),
@@ -562,6 +566,7 @@ mod tests {
               ToolInvocationKind::Command(CommandTool {
                 command: "bar".into(),
                 cwd: None,
+                timeout_seconds: None,
               }),
             )
             .protocol,
@@ -573,6 +578,7 @@ mod tests {
               ToolInvocationKind::Command(CommandTool {
                 command: "qux".into(),
                 cwd: None,
+                timeout_seconds: None,
               }),
             )
             .protocol,
@@ -922,6 +928,7 @@ mod tests {
       ToolInvocationKind::Command(CommandTool {
         command: "echo".into(),
         cwd: None,
+        timeout_seconds: None,
       }),
     );
 

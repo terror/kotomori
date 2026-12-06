@@ -6,9 +6,13 @@ pub(crate) struct CommandExecutor {
 }
 
 impl CommandExecutor {
-  pub(crate) async fn execute(&self, command: AsyncCommand) -> ToolResult {
+  pub(crate) async fn execute(
+    &self,
+    command: AsyncCommand,
+    duration: Option<Duration>,
+  ) -> ToolResult {
     self
-      .execute_inner(command)
+      .execute_inner(command, duration.unwrap_or(self.limits.timeout))
       .await
       .unwrap_or_else(|error| ToolResult {
         stderr: Some(error.to_string()),
@@ -19,6 +23,7 @@ impl CommandExecutor {
   async fn execute_inner(
     &self,
     mut command: AsyncCommand,
+    duration: Duration,
   ) -> Result<ToolResult> {
     command.stderr(Stdio::piped());
     command.stdin(Stdio::null());
@@ -26,7 +31,7 @@ impl CommandExecutor {
 
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
 
-    let status = timeout(self.limits.timeout, async {
+    let status = timeout(duration, async {
       let mut child = CommandChild::spawn(command)?;
 
       let (stdout_pipe, stderr_pipe) = (
@@ -57,10 +62,8 @@ impl CommandExecutor {
         stderr,
       )
     } else {
-      let timeout = format!(
-        "tool timed out after {} seconds",
-        self.limits.timeout.as_secs()
-      );
+      let timeout =
+        format!("tool timed out after {} seconds", duration.as_secs());
 
       (
         None,
@@ -158,7 +161,7 @@ mod tests {
       command.arg(flag).arg(format!("exit {exit_status}"));
 
       assert_eq!(
-        CommandExecutor::default().execute(command).await,
+        CommandExecutor::default().execute(command, None).await,
         ToolResult {
           exit_status: Some(exit_status),
           outcome,
@@ -174,7 +177,7 @@ mod tests {
 
     assert_eq!(
       CommandExecutor::default()
-        .execute(AsyncCommand::new(directory.path().join("foo")))
+        .execute(AsyncCommand::new(directory.path().join("foo")), None)
         .await,
       ToolResult {
         stderr: Some(io::Error::from_raw_os_error(2).to_string()),
@@ -186,18 +189,13 @@ mod tests {
   #[cfg(unix)]
   #[tokio::test]
   async fn execute_timeout() {
-    let executor = CommandExecutor {
-      limits: ExecutionLimit {
-        timeout: Duration::ZERO,
-        ..Default::default()
-      },
-    };
-
     let mut command = AsyncCommand::new("/bin/sleep");
     command.arg("10");
 
     assert_eq!(
-      executor.execute(command).await,
+      CommandExecutor::default()
+        .execute(command, Some(Duration::ZERO))
+        .await,
       ToolResult {
         stderr: Some("tool timed out after 0 seconds".into()),
         ..Default::default()

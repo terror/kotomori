@@ -70,7 +70,10 @@ impl<'a> TranscriptComponent<'a> {
             })
           }
           TranscriptBlock::Tool { invocation, result } => {
-            stack.push(ToolInvocationComponent { invocation, result })
+            stack.push(ToolInvocationComponent {
+              invocation: *invocation,
+              result,
+            })
           }
         },
       )
@@ -295,6 +298,7 @@ mod tests {
       ToolInvocationKind::Command(CommandTool {
         command: "rg --files".into(),
         cwd: None,
+        timeout_seconds: None,
       }),
     );
 
@@ -358,6 +362,7 @@ mod tests {
       ToolInvocationKind::Command(CommandTool {
         command: "bar".into(),
         cwd: None,
+        timeout_seconds: None,
       }),
     );
 
