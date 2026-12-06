@@ -101,16 +101,15 @@ impl State {
 
         if self.run.is_some() {
           self.finish_run(Some(TranscriptEntry::Interrupted));
-          self.reset_input();
 
-          return vec![
+          vec![
             Effect::InterruptAgent,
             Effect::SaveSession,
             Effect::NewSession,
-          ];
+          ]
+        } else {
+          vec![Effect::NewSession]
         }
-
-        vec![Effect::NewSession]
       }
       Command::Copy => {
         let response = self
