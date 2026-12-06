@@ -223,6 +223,8 @@ impl State {
 
         self.finish_run(Some(TranscriptEntry::Error(error)));
 
+        self.should_quit = true;
+
         return effects
           .into_iter()
           .chain(once(Effect::SaveSession))
@@ -1009,6 +1011,7 @@ mod tests {
       state.session.transcript.entries,
       [TranscriptEntry::Error("foo".into())]
     );
+    assert!(state.should_quit);
   }
 
   #[test]
@@ -1032,6 +1035,7 @@ mod tests {
       state.session.transcript.entries,
       [TranscriptEntry::Error("foo".into())]
     );
+    assert!(state.should_quit);
   }
 
   #[test]
