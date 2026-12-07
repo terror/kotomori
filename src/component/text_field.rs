@@ -77,7 +77,7 @@ mod tests {
     case("foobarbaz", 9, "foo: ", "baz");
     case("foo界界", 9, "foo: ", "界");
     case("fooe\u{0301}", 7, "foo: ", "e\u{0301}");
-    case("foo\t", 9, "foo: ", r"o\t");
+    case("foo\r", 9, "foo: ", r"o\r");
     case("foo#\u{fe0f}", 8, "foo: ", "#\u{fe0f}");
     case("foo#\u{fe0f}", 7, "foo: ", "");
     case("foo👩‍💻", 8, "foo: ", "👩‍💻");
