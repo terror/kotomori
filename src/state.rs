@@ -208,6 +208,12 @@ impl State {
 
             return vec![Effect::SaveSession];
           }
+          AgentEvent::Notice(notice) => {
+            self
+              .session
+              .transcript
+              .push(TranscriptEntry::Notice(notice));
+          }
           AgentEvent::Error(error) => {
             self.finish_run(Some(TranscriptEntry::Error(error)));
 
@@ -697,6 +703,34 @@ mod tests {
       &[TranscriptEntry::Notice(
         "Unrecognized command '/foo bar'. Type \"/\" for a list of supported commands.".into(),
       )],
+    );
+  }
+
+  #[test]
+  fn agent_notice() {
+    let mut state = State::new(Session::new(
+      &Settings {
+        directory: "foo".into(),
+        model: "mock:local".parse().unwrap(),
+        prompt: None,
+        yolo: false,
+      },
+      0,
+    ));
+
+    state.run = Some(Run::new(0));
+
+    assert_eq!(
+      state.handle_event(Event::Agent {
+        event: AgentEvent::Notice("bar".into()),
+        run_id: 0,
+      }),
+      [],
+    );
+
+    assert_eq!(
+      state.session.transcript.entries,
+      [TranscriptEntry::Notice("bar".into())]
     );
   }
 

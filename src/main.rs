@@ -102,7 +102,7 @@ use {
     path::{Component, Path, PathBuf},
     process::{self, Stdio},
     str::{self, FromStr},
-    sync::{Arc, LazyLock, OnceLock},
+    sync::{Arc, LazyLock, Mutex, OnceLock},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
   },
@@ -158,9 +158,7 @@ macro_rules! assert_matches {
 }
 
 #[cfg(test)]
-use {
-  serde_json::Value, std::sync::Mutex, temptree::temptree, tool::CommandTool,
-};
+use {serde_json::Value, temptree::temptree, tool::CommandTool};
 
 mod action;
 mod agent;
