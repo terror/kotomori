@@ -26,16 +26,14 @@ impl Settings {
 
     let directory = match options.directory {
       Some(directory) => directory,
-      None => env::current_dir().context("failed to read current directory")?,
+      None => env::current_dir().context(error::CurrentDir)?,
     };
 
-    let directory = directory.canonicalize().with_context(|| {
-      format!("failed to resolve directory `{}`", directory.display())
-    })?;
+    let directory = directory
+      .canonicalize()
+      .context(error::DirectoryResolve { path: &directory })?;
 
-    if !directory.is_dir() {
-      bail!("`{}` is not a directory", directory.display());
-    }
+    ensure!(directory.is_dir(), error::NotADirectory { path: directory });
 
     Ok(Self {
       directory,

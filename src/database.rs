@@ -41,7 +41,7 @@ impl Database {
   ) -> Result<Vec<SessionSummary>> {
     let directory = directory
       .to_str()
-      .context("current directory is not valid UTF-8")?;
+      .context(error::DirectoryUtf8 { path: directory })?;
 
     let mut statement = self.connection.prepare(
       "SELECT id, updated_at, directory, model, title
@@ -60,7 +60,7 @@ impl Database {
       })
     })?;
 
-    rows.collect::<rusqlite::Result<_>>().map_err(Into::into)
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
   }
 
   pub(crate) fn load_session(
@@ -98,17 +98,14 @@ impl Database {
           })
         },
       )
-      .with_context(|| format!("failed to load session `{id}`"))
+      .context(error::SessionLoad { id })
   }
 
   pub(crate) fn new(path: &Path) -> Result<Self> {
-    let directory = path
-      .parent()
-      .context("database path has no parent directory")?;
+    let directory = path.parent().context(error::DatabaseParent { path })?;
 
-    fs::create_dir_all(directory).with_context(|| {
-      format!("failed to create state directory {}", directory.display())
-    })?;
+    fs::create_dir_all(directory)
+      .context(error::StateDirectory { path: directory })?;
 
     Self::try_from(path)
   }
@@ -118,14 +115,14 @@ impl Database {
     session: &Session,
     updated_at: u64,
   ) -> Result<SavedSession> {
-    let directory = session
-      .settings
-      .directory
+    let directory = &session.settings.directory;
+
+    let directory = directory
       .to_str()
-      .context("session directory is not valid UTF-8")?;
+      .context(error::DirectoryUtf8 { path: directory })?;
 
     let entries = serde_json::to_string(&session.transcript.entries)
-      .context("failed to serialize session transcript")?;
+      .context(error::SerializeTranscript)?;
 
     let title = session.title.clone().or_else(|| session.generate_title());
 
@@ -148,9 +145,7 @@ impl Database {
         ],
       )?;
 
-      if updated == 0 {
-        bail!("session `{id}` no longer exists");
-      }
+      ensure!(updated != 0, error::SessionMissing { id });
 
       id
     } else {
@@ -192,34 +187,24 @@ impl TryFrom<Connection> for Database {
     let version: i64 =
       transaction.query_row("PRAGMA user_version", [], |row| row.get(0))?;
 
-    let Ok(version) = usize::try_from(version) else {
-      bail!(
-        "database schema version {version} is unsupported; expected {}",
-        Self::SCHEMA_VERSION,
-      );
-    };
-
-    if version > Self::SCHEMA_VERSION {
-      bail!(
-        "database schema version {version} is unsupported; expected {}",
-        Self::SCHEMA_VERSION,
-      );
-    }
+    let version = usize::try_from(version)
+      .ok()
+      .filter(|version| *version <= Self::SCHEMA_VERSION)
+      .context(error::DatabaseSchemaVersion {
+        expected: Self::SCHEMA_VERSION,
+        version,
+      })?;
 
     for (version, migration) in
       Self::MIGRATIONS.iter().enumerate().skip(version)
     {
       let version = version + 1;
 
-      transaction.execute_batch(migration).with_context(|| {
-        format!("failed to apply database migration {version}")
-      })?;
+      transaction
+        .execute_batch(migration)
+        .context(error::Migration { version })?;
 
-      transaction.pragma_update(
-        None,
-        "user_version",
-        i64::try_from(version)?,
-      )?;
+      transaction.pragma_update(None, "user_version", version)?;
     }
 
     transaction.commit()?;
@@ -234,21 +219,19 @@ impl TryFrom<&Path> for Database {
   fn try_from(path: &Path) -> Result<Self> {
     #[cfg(unix)]
     {
-      let directory = path
-        .parent()
-        .context("database path has no parent directory")?;
+      let directory = path.parent().context(error::DatabaseParent { path })?;
 
-      fs::set_permissions(directory, fs::Permissions::from_mode(0o700))?;
+      fs::set_permissions(directory, fs::Permissions::from_mode(0o700))
+        .context(error::Permissions { path: directory })?;
     }
 
-    let database =
-      Self::try_from(Connection::open(path)?).with_context(|| {
-        format!("failed to open database `{}`", path.display())
-      })?;
+    let database = Self::try_from(Connection::open(path)?)
+      .context(error::DatabaseOpen { path })?;
 
     #[cfg(unix)]
     {
-      fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+      fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+        .context(error::Permissions { path })?;
     }
 
     Ok(database)
@@ -286,13 +269,11 @@ mod tests {
       };
 
       assert_matches!(
-        database
-          .save_session(&session, updated_at)
-          .unwrap_err()
-          .downcast::<rusqlite::Error>()
-          .unwrap(),
-        rusqlite::Error::ToSqlConversionFailure(error)
-          if error.is::<std::num::TryFromIntError>(),
+        database.save_session(&session, updated_at).unwrap_err(),
+        Error::Sqlite {
+          backtrace: _,
+          source: rusqlite::Error::ToSqlConversionFailure(error),
+        } if error.is::<std::num::TryFromIntError>(),
       );
 
       assert_eq!(session.id, id);
@@ -416,8 +397,17 @@ mod tests {
       .unwrap();
 
     assert_eq!(
-      format!("{:#}", database.load_session(1, &settings).unwrap_err()),
-      "failed to load session `1`: Conversion error from type Text at index: 4, model must be PROVIDER:MODEL: model must be PROVIDER:MODEL",
+      database
+        .load_session(1, &settings)
+        .unwrap_err()
+        .iter_chain()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>(),
+      [
+        "failed to load session `1`",
+        "Conversion error from type Text at index: 4, model must be PROVIDER:MODEL",
+        "model must be PROVIDER:MODEL",
+      ],
     );
 
     assert_eq!(
@@ -458,10 +448,16 @@ mod tests {
         .unwrap();
 
       assert_eq!(
-        format!("{:#}", database.load_session(1, &settings).unwrap_err()),
-        format!(
-          "failed to load session `1`: Integer -1 out of range at index {index}"
-        ),
+        database
+          .load_session(1, &settings)
+          .unwrap_err()
+          .iter_chain()
+          .map(ToString::to_string)
+          .collect::<Vec<_>>(),
+        [
+          "failed to load session `1`".into(),
+          format!("Integer -1 out of range at index {index}"),
+        ],
       );
 
       if updated_at < 0 {

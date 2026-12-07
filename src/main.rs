@@ -4,7 +4,6 @@ use {
   agent_activity::AgentActivity,
   agent_event::AgentEvent,
   agent_message::AgentMessage,
-  anyhow::{Context, Error, bail},
   app::App,
   approval_policy::ApprovalPolicy,
   approval_request::ApprovalRequest,
@@ -35,6 +34,7 @@ use {
   directory_display::DirectoryDisplay,
   duration_ext::DurationExt,
   effect::Effect,
+  error::Error,
   event::Event,
   execution_limit::ExecutionLimit,
   frame::Frame,
@@ -48,6 +48,7 @@ use {
   message_draft::MessageDraft,
   message_update::MessageUpdate,
   model::Model,
+  model_error::ModelError,
   options::Options,
   patch::Patch,
   path_ext::PathExt,
@@ -86,10 +87,11 @@ use {
   session_summary::SessionSummary,
   settings::Settings,
   smallvec::SmallVec,
+  snafu::{ErrorCompat, OptionExt, ResultExt, Snafu, ensure},
   span::Span,
   state::State,
   std::{
-    backtrace::BacktraceStatus,
+    backtrace::{Backtrace, BacktraceStatus},
     borrow::Cow,
     collections::{BTreeMap, VecDeque},
     env,
@@ -104,7 +106,7 @@ use {
     str::{self, FromStr},
     sync::{Arc, LazyLock, OnceLock},
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, SystemTimeError, UNIX_EPOCH},
   },
   str_ext::StrExt,
   strum::{EnumIter, IntoEnumIterator},
@@ -184,6 +186,7 @@ mod dimensions;
 mod directory_display;
 mod duration_ext;
 mod effect;
+mod error;
 mod event;
 mod execution_limit;
 mod frame;
@@ -195,6 +198,7 @@ mod message_buffer;
 mod message_draft;
 mod message_update;
 mod model;
+mod model_error;
 mod options;
 mod patch;
 mod path_ext;
@@ -245,7 +249,7 @@ fn now() -> Result<u64> {
   Ok(
     SystemTime::now()
       .duration_since(UNIX_EPOCH)
-      .context("system clock is before the unix epoch")?
+      .context(error::Time)?
       .as_secs(),
   )
 }
@@ -258,13 +262,13 @@ fn main() {
   }
 
   let result = Runtime::new()
-    .context("failed to initialize async runtime")
+    .context(error::Runtime)
     .and_then(|runtime| runtime.block_on(Arguments::parse().run()));
 
   if let Err(error) = result {
     eprintln!("error: {error}");
 
-    for (i, error) in error.chain().skip(1).enumerate() {
+    for (i, error) in error.iter_chain().skip(1).enumerate() {
       if i == 0 {
         eprintln!();
         eprintln!("because:");
@@ -273,9 +277,9 @@ fn main() {
       eprintln!("- {error}");
     }
 
-    let backtrace = error.backtrace();
-
-    if backtrace.status() == BacktraceStatus::Captured {
+    if let Some(backtrace) = error.backtrace()
+      && backtrace.status() == BacktraceStatus::Captured
+    {
       eprintln!("backtrace:");
       eprintln!("{backtrace}");
     }

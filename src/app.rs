@@ -100,7 +100,9 @@ impl App {
             ResumePickerAction::Resume(id) => self.resume(id)?,
           }
         }
-        Event::Error(error) => bail!("failed to read terminal input: {error}"),
+        Event::Error(message) => {
+          return error::TerminalInput { message }.fail();
+        }
         Event::Agent { .. }
         | Event::ClipboardCopied(_)
         | Event::Resize

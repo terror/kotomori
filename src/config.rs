@@ -16,7 +16,7 @@ impl Config {
       Some(path) => confy::load_path(PathBuf::from(path)),
       None => confy::load(Self::APP_NAME, Some(Self::CONFIG_NAME)),
     }
-    .context("failed to load configuration")
+    .context(error::ConfigLoad)
   }
 }
 

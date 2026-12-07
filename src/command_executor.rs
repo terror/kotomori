@@ -24,7 +24,7 @@ impl CommandExecutor {
     &self,
     mut command: AsyncCommand,
     duration: Duration,
-  ) -> Result<ToolResult> {
+  ) -> io::Result<ToolResult> {
     command.stderr(Stdio::piped());
     command.stdin(Stdio::null());
     command.stdout(Stdio::piped());

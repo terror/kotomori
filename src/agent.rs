@@ -135,7 +135,13 @@ impl Agent {
             },
           },
           Err(error) => ToolResult {
-            stderr: Some(format!("{error:#}")),
+            stderr: Some(
+              error
+                .iter_chain()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(": "),
+            ),
             ..Default::default()
           },
         };

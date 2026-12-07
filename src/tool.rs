@@ -38,12 +38,14 @@ macro_rules! define_tools {
         let kind = match call.function.name.as_str() {
           $(
             <$tool>::NAME => Self::$variant(
-              serde_json::from_value(call.function.arguments.clone()).with_context(|| {
-                format!("failed to decode `{}` arguments", call.function.name)
-              })?,
+              serde_json::from_value(call.function.arguments.clone()).context(
+                error::ToolArguments { name: call.function.name.as_str() },
+              )?,
             ),
           )*
-          _ => bail!("unknown tool `{}`", call.function.name),
+          name => {
+            return error::UnknownTool { name }.fail();
+          }
         };
 
         Ok(ToolInvocation { kind, protocol: call })

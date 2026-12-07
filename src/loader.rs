@@ -29,7 +29,7 @@ impl Loader {
       .filter(|path| path.is_file())
       .map(|path| {
         let contents = fs::read_to_string(&path)
-          .with_context(|| format!("failed to read {}", path.display()))?;
+          .context(error::ReadAgents { path: &path })?;
 
         Ok(format!("{}:\n{}", path.display(), contents.trim_end()))
       })

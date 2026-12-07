@@ -21,7 +21,7 @@ impl Arguments {
       PathBuf::from(path).join("kotomori")
     } else {
       env::home_dir()
-        .context("failed to determine home directory")?
+        .context(error::HomeDir)?
         .join(".local/state/kotomori")
     };
 
