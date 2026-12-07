@@ -2,6 +2,7 @@ use super::*;
 
 #[derive(Debug)]
 pub(crate) struct ResumePicker {
+  pub(crate) error: Option<String>,
   pub(crate) query: String,
   pub(crate) scroll: Scroll,
   pub(crate) selection: Selection,
@@ -77,6 +78,7 @@ impl ResumePicker {
 
   pub(crate) fn new(sessions: Vec<SessionSummary>) -> Self {
     Self {
+      error: None,
       query: String::new(),
       scroll: Scroll::default(),
       selection: Selection::default(),

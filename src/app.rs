@@ -97,7 +97,13 @@ impl App {
 
           match action {
             ResumePickerAction::Cancel => self.set_screen(Screen::Quit)?,
-            ResumePickerAction::Resume(id) => self.resume(id)?,
+            ResumePickerAction::Resume(id) => {
+              if let Err(error) = self.resume(id)
+                && let Screen::Resume(picker) = &mut self.screen
+              {
+                picker.error = Some(format!("{error:#}"));
+              }
+            }
           }
         }
         Event::Error(error) => bail!("failed to read terminal input: {error}"),

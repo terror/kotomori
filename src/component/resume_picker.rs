@@ -33,7 +33,13 @@ impl ResumePickerComponent<'_> {
             .push(TextFieldComponent {
               label: LineComponent::styled("Search: ", Style::Muted),
               value: &picker.query,
-            }),
+            })
+            .push(
+              picker
+                .error
+                .as_deref()
+                .map(|error| ErrorComponent { error }),
+            ),
         )
         .render(dimensions.width);
 
