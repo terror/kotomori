@@ -9,11 +9,13 @@ use {
       registry::ProviderRef,
     },
   },
+  device_code_notifier::DeviceCodeNotifier,
   rig::Rig,
 };
 
 mod chatgpt;
 mod copilot;
+mod device_code_notifier;
 mod mock;
 mod rig;
 

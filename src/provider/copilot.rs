@@ -2,13 +2,14 @@ use {
   super::*,
   ::rig::providers::copilot::{
     Copilot,
-    auth::{self, AuthSource, Authenticator, DeviceCodeHandler},
+    auth::{self, AuthSource, Authenticator},
   },
 };
 
 #[derive(Debug)]
 struct GithubCopilot {
   authenticator: Authenticator,
+  device_code_notifier: DeviceCodeNotifier,
 }
 
 impl Provider for GithubCopilot {
@@ -17,6 +18,8 @@ impl Provider for GithubCopilot {
     request: Request<'a>,
     sink: &'a ProviderSink,
   ) -> BoxFuture<'a, Result<AgentMessage>> {
+    self.device_code_notifier.attach(sink);
+
     Box::pin(async move {
       let client = Copilot::new("").authenticate(&self.authenticator).await?;
 
@@ -46,13 +49,16 @@ pub(super) fn build(model: &Model) -> Result<Arc<dyn Provider>> {
 
   let token_dir = auth::default_token_dir();
 
+  let device_code_notifier = DeviceCodeNotifier::new("GitHub Copilot");
+
   Ok(Arc::new(GithubCopilot {
     authenticator: Authenticator::new(
       source,
       token_dir.as_ref().map(|path| path.join("access-token")),
       token_dir.map(|path| path.join("api-key.json")),
-      DeviceCodeHandler::default(),
+      device_code_notifier.handler(),
       true,
     ),
+    device_code_notifier,
   }))
 }

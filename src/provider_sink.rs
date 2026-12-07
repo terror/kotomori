@@ -1,12 +1,21 @@
 use super::*;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct ProviderSink {
   pub(super) event_sender: UnboundedSender<Event>,
   pub(super) run_id: u64,
 }
 
 impl ProviderSink {
+  pub(crate) fn notice(&self, notice: String) -> Result {
+    self.event_sender.send(Event::Agent {
+      event: AgentEvent::Notice(notice),
+      run_id: self.run_id,
+    })?;
+
+    Ok(())
+  }
+
   pub(crate) fn update(&self, mut update: MessageUpdate) -> Result {
     match &mut update {
       MessageUpdate::Complete(message) => {

@@ -2,13 +2,14 @@ use {
   super::*,
   ::rig::providers::chatgpt::{
     self,
-    auth::{AuthSource, Authenticator, DeviceCodeHandler},
+    auth::{AuthSource, Authenticator},
   },
 };
 
 #[derive(Debug)]
 struct ChatGpt {
   authenticator: Authenticator,
+  device_code_notifier: DeviceCodeNotifier,
 }
 
 impl Provider for ChatGpt {
@@ -17,6 +18,8 @@ impl Provider for ChatGpt {
     request: Request<'a>,
     sink: &'a ProviderSink,
   ) -> BoxFuture<'a, Result<AgentMessage>> {
+    self.device_code_notifier.attach(sink);
+
     Box::pin(async move {
       let client = OpenAIConfig::with_key(&chatgpt::DIALECT, "")
         .client()
@@ -50,12 +53,15 @@ pub(super) fn build(model: &Model) -> Result<Arc<dyn Provider>> {
       })
   };
 
+  let device_code_notifier = DeviceCodeNotifier::new("ChatGPT");
+
   Ok(Arc::new(ChatGpt {
     authenticator: Authenticator::new(
       AuthSource::OAuth,
       config_dir.map(|path| path.join("chatgpt/auth.json")),
-      DeviceCodeHandler::default(),
+      device_code_notifier.handler(),
       true,
     ),
+    device_code_notifier,
   }))
 }
