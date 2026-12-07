@@ -20,6 +20,13 @@ impl Screen {
     }
   }
 
+  pub(crate) fn is_running(&self) -> bool {
+    match self {
+      Self::Quit | Self::Resume(_) => false,
+      Self::Session(state) => state.run.is_some(),
+    }
+  }
+
   pub(crate) fn should_quit(&self) -> bool {
     match self {
       Self::Quit => true,

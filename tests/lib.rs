@@ -27,6 +27,7 @@ mod conversation;
 mod history;
 mod input;
 mod reasoning;
+mod resize;
 mod resume;
 mod tools;
 
@@ -88,13 +89,14 @@ enum Step {
   ExpectScreenExcludes(String),
   Paste(String),
   Quit,
+  Resize { cols: u16, rows: u16 },
   Wait(Duration),
   Write(Vec<u8>),
 }
 
 struct Running {
-  _master: Box<dyn portable_pty::MasterPty + Send>,
   child: Option<Box<dyn portable_pty::Child + Send + Sync>>,
+  master: Box<dyn portable_pty::MasterPty + Send>,
   output: Receiver<Vec<u8>>,
   parser: vt100::Parser,
   writer: Box<dyn Write + Send>,
@@ -212,6 +214,21 @@ impl Running {
     receiver
   }
 
+  fn resize(&mut self, rows: u16, cols: u16) -> Result {
+    self.drain_available();
+
+    self.parser.screen_mut().set_size(rows, cols);
+
+    self.master.resize(PtySize {
+      cols,
+      pixel_height: 0,
+      pixel_width: 0,
+      rows,
+    })?;
+
+    Ok(())
+  }
+
   fn screen(&mut self) -> String {
     self.drain_available();
 
@@ -273,8 +290,8 @@ impl Running {
     }
 
     Ok(Self {
-      _master: pair.master,
       child: Some(child),
+      master: pair.master,
       output,
       parser: vt100::Parser::new(SCREEN_ROWS, SCREEN_COLS, 0),
       writer,
@@ -461,6 +478,11 @@ impl Test {
     self
   }
 
+  fn resize(mut self, rows: u16, cols: u16) -> Self {
+    self.steps.push(Step::Resize { cols, rows });
+    self
+  }
+
   fn run(self) -> Result {
     self.validate(Mode::Interactive)?;
 
@@ -491,6 +513,7 @@ impl Test {
           running.write(text.as_bytes())
         }
         Step::Quit => running.quit(),
+        Step::Resize { cols, rows } => running.resize(rows, cols),
         Step::Wait(duration) => {
           thread::sleep(duration);
           Ok(())
@@ -608,7 +631,7 @@ impl Test {
             "step {}: termination is not allowed after an exit expectation",
             index + 1
           ),
-          Step::Paste(_) | Step::Write(_) => bail!(
+          Step::Paste(_) | Step::Resize { .. } | Step::Write(_) => bail!(
             "step {}: input is not allowed after an exit expectation",
             index + 1
           ),
