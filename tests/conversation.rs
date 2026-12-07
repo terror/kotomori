@@ -116,39 +116,46 @@ fn interrupt_active_agent() -> Result {
 
 #[test]
 fn interrupt_advances_to_next_queued_submission() -> Result {
-  Test::new()
-    .model("mock:slow-streaming")
-    .submit("foo")
-    .expect_screen_contains("queued")
-    .submit("bar")
-    .expect_screen_contains(indoc! {
-      "
+  #[track_caller]
+  fn case(key: Key) -> Result {
+    Test::new()
+      .model("mock:slow-streaming")
+      .submit("foo")
+      .expect_screen_contains("queued")
+      .submit("bar")
+      .expect_screen_contains(indoc! {
+        "
 
-      Queued
-      │ bar
+        Queued
+        │ bar
 
-      │
+        │
 
-      mock · slow-streaming · \
-      "
-    })
-    .key(Key::Escape)
-    .expect_screen_contains(indoc! {
-      "
+        mock · slow-streaming · \
+        "
+      })
+      .key(key)
+      .expect_screen_contains(indoc! {
+        "
 
-      ■ Conversation interrupted, tell the model what to do differently.
+        ■ Conversation interrupted, tell the model what to do differently.
 
-      │ bar
+        │ bar
 
-      queued for mock:slow-streaming: bar
+        queued for mock:slow-streaming: bar
 
-      │
+        │
 
-      mock · slow-streaming · \
-      "
-    })
-    .expect_screen_excludes("queued for mock:slow-streaming: foo")
-    .run()
+        mock · slow-streaming · \
+        "
+      })
+      .expect_screen_excludes("queued for mock:slow-streaming: foo")
+      .run()
+      .with_context(|| format!("interruption key: {key:?}"))
+  }
+
+  case(Key::CtrlC)?;
+  case(Key::Escape)
 }
 
 #[test]
