@@ -133,7 +133,14 @@ impl State {
         }
       }
       Command::Fork => {
-        if self.run.is_some() {
+        if self.session.transcript.messages().is_empty() {
+          self
+            .session
+            .transcript
+            .push(TranscriptEntry::Notice("No conversation to fork.".into()));
+
+          Vec::new()
+        } else if self.run.is_some() {
           self.finish_run(Some(TranscriptEntry::Interrupted));
           vec![Effect::InterruptAgent, Effect::ForkSession]
         } else {
@@ -689,6 +696,33 @@ mod tests {
       &[TranscriptEntry::Notice(
         "Unrecognized command '/foo bar'. Type \"/\" for a list of supported commands.".into(),
       )],
+    );
+  }
+
+  #[test]
+  fn fork_without_messages() {
+    let mut state = State::new(Session::new(
+      &Settings {
+        directory: "foo".into(),
+        model: "mock:local".parse().unwrap(),
+        prompt: Some("/fork".into()),
+        yolo: false,
+      },
+      0,
+    ));
+
+    state
+      .session
+      .transcript
+      .push(TranscriptEntry::Notice("bar".into()));
+
+    assert_eq!(state.handle_event(Event::Action(Action::Submit)), []);
+    assert_eq!(
+      state.session.transcript.entries,
+      [
+        TranscriptEntry::Notice("bar".into()),
+        TranscriptEntry::Notice("No conversation to fork.".into()),
+      ]
     );
   }
 
