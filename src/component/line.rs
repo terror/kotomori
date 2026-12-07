@@ -363,8 +363,8 @@ mod tests {
   #[test]
   fn rendering_accounts_for_escaped_control_characters() {
     assert_eq!(
-      LineComponent::raw("a\tb").render(3),
-      [LineComponent::raw(r"a\t"), LineComponent::raw("b")],
+      LineComponent::raw("a\rb").render(3),
+      [LineComponent::raw(r"a\r"), LineComponent::raw("b")],
     );
   }
 
