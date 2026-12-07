@@ -99,6 +99,7 @@ use {
   std::{
     backtrace::BacktraceStatus,
     borrow::Cow,
+    cell::Cell,
     collections::{BTreeMap, VecDeque},
     env,
     fmt::{self, Debug, Display, Formatter},

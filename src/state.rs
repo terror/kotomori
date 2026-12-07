@@ -22,14 +22,16 @@ impl State {
   }
 
   fn handle_action(&mut self, action: Action) -> Vec<Effect> {
-    if let Some(pager) = &mut self.pager {
+    if let Some(pager) = &self.pager {
       match action {
         Action::Interrupt | Action::Quit | Action::ToggleTranscript => {
           self.pager = None;
         }
-        Action::SelectNext => pager.offset = pager.offset.saturating_sub(1),
+        Action::SelectNext => {
+          pager.offset.set(pager.offset.get().saturating_sub(1));
+        }
         Action::SelectPrevious => {
-          pager.offset = pager.offset.saturating_add(1);
+          pager.offset.set(pager.offset.get().saturating_add(1));
         }
         Action::CompleteCommand
         | Action::Edit(_)

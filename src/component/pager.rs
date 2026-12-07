@@ -2,41 +2,48 @@ use super::*;
 
 #[derive(Debug)]
 pub(crate) struct PagerComponent<'a> {
-  pub(crate) pager: &'a mut Pager,
+  pub(crate) pager: &'a Pager,
   pub(crate) run: Option<&'a Run>,
   pub(crate) transcript: &'a Transcript,
 }
 
 impl PagerComponent<'_> {
-  pub(crate) fn layout(
-    &mut self,
-    dimensions: Dimensions,
-  ) -> Vec<LineComponent> {
-    let rows = TranscriptComponent {
+  fn transcript(&self) -> TranscriptComponent<'_> {
+    TranscriptComponent {
       reasoning_expanded: true,
       run: self.run,
       state: self.transcript,
     }
-    .lines(dimensions.width);
+  }
+}
 
-    let height = dimensions.height.saturating_sub(2);
+impl Component for PagerComponent<'_> {
+  fn height(&self, width: u16) -> u16 {
+    self.transcript().height(width).saturating_add(2)
+  }
 
-    self.pager.offset =
-      self.pager.offset.min(rows.len().saturating_sub(height));
+  fn render(&self, area: Rect, buffer: &mut Buffer) {
+    let rows = self.transcript().lines(area.width);
 
-    let end = rows.len() - self.pager.offset;
+    let height = usize::from(area.height.saturating_sub(2));
 
-    let mut lines = rows
-      .into_iter()
-      .take(end)
-      .skip(end.saturating_sub(height))
-      .collect::<Vec<_>>();
+    let offset = self
+      .pager
+      .offset
+      .get()
+      .min(rows.len().saturating_sub(height));
 
-    lines.resize_with(height, LineComponent::blank);
+    self.pager.offset.set(offset);
 
-    lines.push(LineComponent::blank());
+    let end = rows.len() - offset;
 
-    lines.push(
+    for (y, row) in (area.top()..area.bottom())
+      .zip(rows.into_iter().take(end).skip(end.saturating_sub(height)))
+    {
+      row.render(Rect::new(area.x, y, area.width, 1), buffer);
+    }
+
+    if area.height > 0 {
       LineComponent::from([
         Span::styled("Transcript. Press ", theme::MUTED),
         Span::styled("↑/↓", theme::SECONDARY),
@@ -44,10 +51,9 @@ impl PagerComponent<'_> {
         Span::styled("Esc", theme::SECONDARY),
         Span::styled(" to close.", theme::MUTED),
       ])
-      .ellipsize(dimensions.width),
-    );
-
-    lines
+      .ellipsize(area.width)
+      .render(Rect::new(area.x, area.bottom() - 1, area.width, 1), buffer);
+    }
   }
 }
 
@@ -59,16 +65,18 @@ mod tests {
   fn scrolls_from_bottom_and_clamps_offset() {
     #[track_caller]
     fn case(offset: usize, expected: &[&str], clamped: usize) {
-      let mut pager = Pager { offset };
+      let pager = Pager {
+        offset: Cell::new(offset),
+      };
 
       let lines = PagerComponent {
-        pager: &mut pager,
+        pager: &pager,
         run: None,
         transcript: &Transcript::new(vec![TranscriptEntry::Notice(
           "foo\nbar\nbaz".into(),
         )]),
       }
-      .layout(Dimensions {
+      .fill(Dimensions {
         height: 4,
         width: 80,
       });
@@ -81,7 +89,7 @@ mod tests {
           .collect::<Vec<_>>(),
       );
 
-      assert_eq!(pager.offset, clamped);
+      assert_eq!(pager.offset.get(), clamped);
     }
 
     case(0, &["bar", "baz"], 0);

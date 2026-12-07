@@ -3,6 +3,7 @@ use super::*;
 #[derive(Debug)]
 pub(crate) struct SessionComponent<'a> {
   pub(crate) first_draw_duration: Option<Duration>,
+  pub(crate) padding: u16,
   pub(crate) state: &'a State,
 }
 
@@ -58,7 +59,7 @@ impl SessionComponent<'_> {
       .into_iter()
       .skip(scrollback)
       .flat_map(|item| {
-        let lines = item.lines(width);
+        let lines = item.padding(self.padding).lines(width);
 
         if lines.is_empty() {
           lines
@@ -98,6 +99,7 @@ impl SessionComponent<'_> {
         directory: &state.session.settings.directory,
         model: &state.session.settings.model,
       }))
+      .padding(self.padding)
       .lines(width);
 
     (history, live, committed)
@@ -133,6 +135,7 @@ mod tests {
 
       let (history, live, committed) = SessionComponent {
         first_draw_duration: None,
+        padding: 0,
         state: &state,
       }
       .layout(80, scrollback);

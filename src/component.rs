@@ -15,7 +15,6 @@ mod padding;
 mod pager;
 mod queued_inputs;
 mod resume_picker;
-mod scroll;
 mod session;
 mod stack;
 mod text_field;
@@ -30,12 +29,27 @@ pub(crate) use {
   lines::LinesComponent, list::ListComponent, markdown::MarkdownComponent,
   padding::PaddingComponent, pager::PagerComponent,
   queued_inputs::QueuedInputsComponent, resume_picker::ResumePickerComponent,
-  scroll::ScrollComponent, session::SessionComponent, stack::StackComponent,
+  session::SessionComponent, stack::StackComponent,
   text_field::TextFieldComponent, tool_invocation::ToolInvocationComponent,
   transcript::TranscriptComponent, view::ViewComponent,
 };
 
 pub(crate) trait Component: Debug {
+  fn fill(&self, dimensions: Dimensions) -> Vec<LineComponent> {
+    let area = Rect::new(
+      0,
+      0,
+      dimensions.width,
+      u16::try_from(dimensions.height).unwrap_or(u16::MAX),
+    );
+
+    let mut buffer = Buffer::empty(area);
+
+    self.render(area, &mut buffer);
+
+    LineComponent::rows(&buffer)
+  }
+
   fn gutter(self, gutter: impl Into<LineComponent>) -> GutterComponent<Self>
   where
     Self: Sized,
@@ -49,13 +63,20 @@ pub(crate) trait Component: Debug {
   fn height(&self, width: u16) -> u16;
 
   fn lines(&self, width: u16) -> Vec<LineComponent> {
-    let area = Rect::new(0, 0, width, self.height(width));
+    self.fill(Dimensions {
+      height: usize::from(self.height(width)),
+      width,
+    })
+  }
 
-    let mut buffer = Buffer::empty(area);
-
-    self.render(area, &mut buffer);
-
-    LineComponent::rows(&buffer)
+  fn padding(self, padding: u16) -> PaddingComponent<Self>
+  where
+    Self: Sized,
+  {
+    PaddingComponent {
+      component: self,
+      padding,
+    }
   }
 
   fn render(&self, area: Rect, buffer: &mut Buffer);

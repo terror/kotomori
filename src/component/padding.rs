@@ -1,44 +1,34 @@
 use super::*;
 
 #[derive(Debug)]
-pub(crate) struct PaddingComponent {
+pub(crate) struct PaddingComponent<C> {
+  pub(crate) component: C,
   pub(crate) padding: u16,
 }
 
-impl PaddingComponent {
+impl<C> PaddingComponent<C> {
   fn amount(&self, width: u16) -> u16 {
     self.padding.min(width.saturating_sub(1) / 2)
   }
+}
 
-  pub(crate) fn layout(
-    &self,
-    width: u16,
-    render: impl FnOnce(u16) -> Vec<LineComponent>,
-  ) -> Vec<LineComponent> {
-    self.pad(width, render(self.width(width)))
+impl<C: Component> Component for PaddingComponent<C> {
+  fn height(&self, width: u16) -> u16 {
+    self.component.height(width - self.amount(width) * 2)
   }
 
-  pub(crate) fn pad(
-    &self,
-    width: u16,
-    lines: Vec<LineComponent>,
-  ) -> Vec<LineComponent> {
-    let padding = self.amount(width);
+  fn render(&self, area: Rect, buffer: &mut Buffer) {
+    let amount = self.amount(area.width);
 
-    lines
-      .into_iter()
-      .map(|line| {
-        if line.is_blank() {
-          line
-        } else {
-          LineComponent::raw(" ".repeat(usize::from(padding))).append(line)
-        }
-      })
-      .collect()
-  }
-
-  pub(crate) fn width(&self, width: u16) -> u16 {
-    width - self.amount(width) * 2
+    self.component.render(
+      Rect::new(
+        area.x + amount,
+        area.y,
+        area.width - amount * 2,
+        area.height,
+      ),
+      buffer,
+    );
   }
 }
 
@@ -57,7 +47,7 @@ mod tests {
       .push(LineComponent::raw("baz"));
 
     assert_eq!(
-      PaddingComponent { padding: 2 }.layout(9, |width| stack.lines(width)),
+      stack.padding(2).lines(9),
       [
         LineComponent::from([
           Span::raw("  "),
@@ -85,8 +75,9 @@ mod tests {
     #[track_caller]
     fn case(width: u16, expected: &[&str]) {
       assert_eq!(
-        PaddingComponent { padding: 2 }
-          .layout(width, |width| LineComponent::raw("foo").lines(width))
+        LineComponent::raw("foo")
+          .padding(2)
+          .lines(width)
           .into_iter()
           .map(|line| line.to_string())
           .collect::<Vec<_>>(),
