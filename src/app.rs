@@ -185,12 +185,13 @@ impl App {
     tick_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
     while !self.screen.should_quit() {
-      renderer.draw(|dimensions| {
-        ViewComponent {
+      renderer.draw(|dimensions| Output {
+        history: Vec::new(),
+        live: ViewComponent {
           first_draw_duration,
           screen: &mut self.screen,
         }
-        .layout(dimensions)
+        .layout(dimensions),
       })?;
 
       if let Some(started_at) = first_draw_started_at.take() {

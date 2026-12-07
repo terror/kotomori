@@ -49,6 +49,7 @@ use {
   message_update::MessageUpdate,
   model::Model,
   options::Options,
+  output::Output,
   patch::Patch,
   path_ext::PathExt,
   process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop},
@@ -196,6 +197,7 @@ mod message_draft;
 mod message_update;
 mod model;
 mod options;
+mod output;
 mod patch;
 mod path_ext;
 mod provider;

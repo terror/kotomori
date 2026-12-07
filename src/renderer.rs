@@ -34,7 +34,7 @@ impl Renderer {
 impl<W: Write> Renderer<W> {
   pub(crate) fn draw(
     &mut self,
-    render: impl FnOnce(Dimensions) -> Vec<LineComponent>,
+    render: impl FnOnce(Dimensions) -> Output,
   ) -> Result {
     let (width, height) =
       crossterm_terminal::size().context("failed to read terminal size")?;
@@ -44,19 +44,23 @@ impl<W: Write> Renderer<W> {
       width,
     };
 
-    let lines = render(dimensions)
-      .into_iter()
-      .map(|line| format!("{line}{}", Style::None.sequence()))
-      .collect::<Vec<_>>();
+    let Output { history, live } = render(dimensions);
 
-    self.draw_frame(Frame::new(lines, dimensions))?;
+    self.draw_frame(
+      &Self::encode(history),
+      Frame::new(Self::encode(live), dimensions),
+    )?;
 
     self.stdout.flush()?;
 
     Ok(())
   }
 
-  fn draw_frame(&mut self, mut next: Frame) -> Result {
+  fn draw_frame(&mut self, history: &[String], mut next: Frame) -> Result {
+    if !history.is_empty() {
+      return self.insert(history, next);
+    }
+
     let Some(current) = self.current.as_ref() else {
       self.stdout.begin_synchronized_update()?;
       self.stdout.write_lines(&next.lines)?;
@@ -116,6 +120,58 @@ impl<W: Write> Renderer<W> {
 
     Ok(())
   }
+
+  fn encode(lines: Vec<LineComponent>) -> Vec<String> {
+    lines
+      .into_iter()
+      .map(|line| format!("{line}{}", Style::None.sequence()))
+      .collect()
+  }
+
+  fn insert(&mut self, history: &[String], next: Frame) -> Result {
+    self.stdout.begin_synchronized_update()?;
+
+    let stale = match &self.current {
+      Some(current) if current.dimensions == next.dimensions => {
+        self
+          .stdout
+          .move_to_row(current.last_row(), current.viewport_top)?;
+
+        current.len().max(1) - current.viewport_top
+      }
+      Some(_) => {
+        self.stdout.clear_screen()?;
+        0
+      }
+      None => 0,
+    };
+
+    for line in history {
+      self.stdout.replace_line(Some(line))?;
+      write!(self.stdout, "\r\n")?;
+    }
+
+    if next.lines.is_empty() {
+      self.stdout.replace_line(None)?;
+    } else {
+      self.stdout.write_lines(&next.lines)?;
+    }
+
+    let extra = stale.saturating_sub(history.len() + next.len().max(1));
+
+    for _ in 0..extra {
+      write!(self.stdout, "\r\n")?;
+      self.stdout.replace_line(None)?;
+    }
+
+    self.stdout.move_to_row(extra, 0)?;
+
+    self.stdout.end_synchronized_update()?;
+
+    self.current = Some(next);
+
+    Ok(())
+  }
 }
 
 impl<W: Default + Write> Default for Renderer<W> {
@@ -170,13 +226,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["foo".into(), String::new()],
-        Dimensions {
-          height: 1,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["foo".into(), String::new()],
+          Dimensions {
+            height: 1,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -203,13 +262,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["foo".into(), "bar".into()],
-        Dimensions {
-          height: 24,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["foo".into(), "bar".into()],
+          Dimensions {
+            height: 24,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -236,13 +298,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["foo".into(), "bar".into(), "baz".into()],
-        Dimensions {
-          height: 1,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["foo".into(), "bar".into(), "baz".into()],
+          Dimensions {
+            height: 1,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -269,13 +334,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        Vec::new(),
-        Dimensions {
-          height: 24,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          Vec::new(),
+          Dimensions {
+            height: 24,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -294,18 +362,88 @@ mod tests {
     let mut renderer = TestRenderer::default();
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["foo".into(), "bar".into()],
-        Dimensions {
-          height: 10,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["foo".into(), "bar".into()],
+          Dimensions {
+            height: 10,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
       String::from_utf8(renderer.stdout.clone()).unwrap(),
       "\x1b[?2026h\x1b[1G\x1b[2Kfoo\r\n\x1b[1G\x1b[2Kbar\x1b[?2026l",
+    );
+  }
+
+  #[test]
+  fn inserting_history() {
+    #[track_caller]
+    fn case(
+      current: Option<(&[&str], usize)>,
+      history: &[&str],
+      next: (&[&str], usize),
+      expected: &str,
+    ) {
+      fn frame((lines, height): (&[&str], usize)) -> Frame {
+        Frame::new(
+          lines.iter().map(ToString::to_string).collect(),
+          Dimensions { height, width: 80 },
+        )
+      }
+
+      let mut renderer = TestRenderer {
+        current: current.map(frame),
+        ..Default::default()
+      };
+
+      renderer
+        .draw_frame(
+          &history.iter().map(ToString::to_string).collect::<Vec<_>>(),
+          frame(next),
+        )
+        .unwrap();
+
+      assert_eq!(String::from_utf8(renderer.stdout).unwrap(), expected);
+    }
+
+    case(
+      None,
+      &["foo"],
+      (&["bar"], 24),
+      "\x1b[?2026h\x1b[1G\x1b[2Kfoo\r\n\x1b[1G\x1b[2Kbar\x1b[?2026l",
+    );
+
+    case(
+      Some((&["foo", "bar"], 24)),
+      &["baz"],
+      (&["qux"], 24),
+      "\x1b[?2026h\x1b[1A\x1b[1G\x1b[2Kbaz\r\n\x1b[1G\x1b[2Kqux\x1b[?2026l",
+    );
+
+    case(
+      Some((&["foo", "bar", "baz"], 24)),
+      &["qux"],
+      (&[], 24),
+      "\x1b[?2026h\x1b[2A\x1b[1G\x1b[2Kqux\r\n\x1b[1G\x1b[2K\r\n\x1b[1G\x1b[2K\x1b[1A\x1b[?2026l",
+    );
+
+    case(
+      Some((&["foo", "bar", "baz"], 2)),
+      &["qux"],
+      (&["quux"], 2),
+      "\x1b[?2026h\x1b[1A\x1b[1G\x1b[2Kqux\r\n\x1b[1G\x1b[2Kquux\x1b[?2026l",
+    );
+
+    case(
+      Some((&["foo"], 24)),
+      &["bar"],
+      (&["baz"], 25),
+      "\x1b[?2026h\x1b[2J\x1b[1;1H\x1b[3J\x1b[1G\x1b[2Kbar\r\n\x1b[1G\x1b[2Kbaz\x1b[?2026l",
     );
   }
 
@@ -331,13 +469,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["foo".into(), "bar".into(), "bob".into(), "qux".into()],
-        Dimensions {
-          height: 3,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["foo".into(), "bar".into(), "bob".into(), "qux".into()],
+          Dimensions {
+            height: 3,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -364,13 +505,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["foo".into(), "qux".into(), "baz".into()],
-        Dimensions {
-          height: 24,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["foo".into(), "qux".into(), "baz".into()],
+          Dimensions {
+            height: 24,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -397,13 +541,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["qux".into(), "bar".into(), "baz".into()],
-        Dimensions {
-          height: 2,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["qux".into(), "bar".into(), "baz".into()],
+          Dimensions {
+            height: 2,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -428,13 +575,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["foo".into(), "bar".into()],
-        Dimensions {
-          height: 25,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["foo".into(), "bar".into()],
+          Dimensions {
+            height: 25,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -465,13 +615,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        frame.lines,
-        Dimensions {
-          height: 4,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          frame.lines,
+          Dimensions {
+            height: 4,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -498,13 +651,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["foo".into(), "bar".into()],
-        Dimensions {
-          height: 24,
-          width: 81,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["foo".into(), "bar".into()],
+          Dimensions {
+            height: 24,
+            width: 81,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
@@ -529,13 +685,16 @@ mod tests {
     };
 
     renderer
-      .draw_frame(Frame::new(
-        vec!["foo".into()],
-        Dimensions {
-          height: 24,
-          width: 80,
-        },
-      ))
+      .draw_frame(
+        &[],
+        Frame::new(
+          vec!["foo".into()],
+          Dimensions {
+            height: 24,
+            width: 80,
+          },
+        ),
+      )
       .unwrap();
 
     assert_eq!(
