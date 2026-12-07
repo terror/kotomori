@@ -11,7 +11,7 @@ pub(crate) enum Action {
   SelectPrevious,
   Submit,
   SubmitImmediately,
-  ToggleReasoning,
+  ToggleTranscript,
 }
 
 impl Action {
@@ -27,7 +27,7 @@ impl Action {
         })
       }
       KeyCode::Char('t') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-        Self::ToggleReasoning
+        Self::ToggleTranscript
       }
       KeyCode::Esc => Self::Interrupt,
       KeyCode::Enter if key.modifiers == KeyModifiers::ALT => {

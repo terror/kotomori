@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn ctrl_t_toggles_reasoning() -> Result {
+fn ctrl_t_opens_transcript_with_reasoning() -> Result {
   let collapsed = indoc! {
     "
 
@@ -26,7 +26,6 @@ fn ctrl_t_toggles_reasoning() -> Result {
     .key(Key::CtrlT)
     .expect_screen_contains(indoc! {
       "
-
       │ foo
 
       corge
@@ -37,12 +36,9 @@ fn ctrl_t_toggles_reasoning() -> Result {
         │ qux
 
       grault
-
-      │
-
-      mock · reasoning · \
       "
     })
+    .expect_screen_contains("Transcript. Press ↑/↓ to scroll, Esc to close.")
     .key(Key::CtrlT)
     .expect_screen_contains(collapsed)
     .run()
@@ -51,12 +47,9 @@ fn ctrl_t_toggles_reasoning() -> Result {
 #[test]
 fn empty_reasoning_is_hidden() -> Result {
   #[track_caller]
-  fn case(model: &str, expanded: bool) -> Result {
-    let test = Test::new().model(&format!("mock:{model}"));
-
-    let test = if expanded { test.key(Key::CtrlT) } else { test };
-
-    test
+  fn case(model: &str) -> Result {
+    Test::new()
+      .model(&format!("mock:{model}"))
       .submit("foo")
       .expect_screen_contains(&format!(
         indoc! {
@@ -73,13 +66,15 @@ fn empty_reasoning_is_hidden() -> Result {
         },
         model = model,
       ))
+      .key(Key::CtrlT)
+      .expect_screen_contains("Esc to close.")
+      .expect_screen_excludes("Thinking...")
       .run()
-      .with_context(|| format!("model: {model:?}, expanded: {expanded}"))
+      .with_context(|| format!("model: {model:?}"))
   }
 
   for model in ["empty-reasoning", "encrypted-reasoning"] {
-    case(model, false)?;
-    case(model, true)?;
+    case(model)?;
   }
 
   Ok(())
@@ -87,6 +82,25 @@ fn empty_reasoning_is_hidden() -> Result {
 
 #[test]
 fn reasoning_survives_interruption() -> Result {
+  let expanded = indoc! {
+    "
+    │ foo
+
+    bar
+
+    Thinking...
+      │ baz
+      │ qux
+
+    quux
+
+    Thinking...
+      │ quuz
+
+    corge grault
+    "
+  };
+
   Test::new()
     .model("mock:unfinished-reasoning")
     .submit("foo")
@@ -111,29 +125,8 @@ fn reasoning_survives_interruption() -> Result {
       "
     })
     .key(Key::CtrlT)
-    .expect_screen_contains(indoc! {
-      "
-
-      │ foo
-
-      bar
-
-      Thinking...
-        │ baz
-        │ qux
-
-      quux
-
-      Thinking...
-        │ quuz
-
-      corge grault
-
-      │
-
-      mock · unfinished-reasoning · \
-      "
-    })
+    .expect_screen_contains(expanded)
+    .key(Key::CtrlT)
     .key(Key::CtrlC)
     .expect_screen_contains(indoc! {
       "
@@ -143,13 +136,10 @@ fn reasoning_survives_interruption() -> Result {
       bar
 
       Thinking...
-        │ baz
-        │ qux
 
       quux
 
       Thinking...
-        │ quuz
 
       corge grault
 
@@ -161,28 +151,10 @@ fn reasoning_survives_interruption() -> Result {
       "
     })
     .key(Key::CtrlT)
-    .expect_screen_contains(indoc! {
-      "
-
-      │ foo
-
-      bar
-
-      Thinking...
-
-      quux
-
-      Thinking...
-
-      corge grault
-
-      ■ Conversation interrupted, tell the model what to do differently.
-
-      │
-
-      mock · unfinished-reasoning · \
-      "
-    })
+    .expect_screen_contains(&format!(
+      "{expanded}\n■ Conversation interrupted, tell the model what to do differently."
+    ))
+    .key(Key::CtrlT)
     .quit()
     .run()
 }

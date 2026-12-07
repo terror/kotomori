@@ -3,6 +3,7 @@ use super::*;
 #[derive(Debug)]
 pub(crate) struct Renderer<W: Write = BufWriter<Stdout>> {
   current: Option<Frame>,
+  fullscreen: Option<Frame>,
   stdout: W,
 }
 
@@ -12,6 +13,7 @@ impl Renderer {
 
     let mut renderer = Self {
       current: None,
+      fullscreen: None,
       stdout: BufWriter::new(io::stdout()),
     };
 
@@ -44,12 +46,19 @@ impl<W: Write> Renderer<W> {
       width,
     };
 
-    let Output { history, live } = render(dimensions);
+    match render(dimensions) {
+      Output::Fullscreen(mut lines) => {
+        lines.truncate(dimensions.height);
 
-    self.draw_frame(
-      &Self::encode(history),
-      Frame::new(Self::encode(live), dimensions),
-    )?;
+        self.draw_fullscreen(Frame::new(Self::encode(lines), dimensions))?;
+      }
+      Output::Inline { history, live } => {
+        self.draw_frame(
+          &Self::encode(history),
+          Frame::new(Self::encode(live), dimensions),
+        )?;
+      }
+    }
 
     self.stdout.flush()?;
 
@@ -57,6 +66,10 @@ impl<W: Write> Renderer<W> {
   }
 
   fn draw_frame(&mut self, history: &[String], mut next: Frame) -> Result {
+    if self.fullscreen.take().is_some() {
+      queue!(self.stdout, LeaveAlternateScreen)?;
+    }
+
     if !history.is_empty() {
       return self.insert(history, next);
     }
@@ -121,6 +134,50 @@ impl<W: Write> Renderer<W> {
     Ok(())
   }
 
+  fn draw_fullscreen(&mut self, next: Frame) -> Result {
+    self.stdout.begin_synchronized_update()?;
+
+    let previous = match self.fullscreen.take() {
+      Some(previous) if previous.dimensions == next.dimensions => {
+        Some(previous)
+      }
+      Some(_) => {
+        queue!(self.stdout, Clear(ClearType::All))?;
+        None
+      }
+      None => {
+        queue!(self.stdout, EnterAlternateScreen, Clear(ClearType::All))?;
+        None
+      }
+    };
+
+    let rows = previous.as_ref().map_or(0, Frame::len).max(next.len());
+
+    for row in 0..rows {
+      let line = next.lines.get(row);
+
+      if previous
+        .as_ref()
+        .is_some_and(|previous| previous.lines.get(row) == line)
+      {
+        continue;
+      }
+
+      queue!(
+        self.stdout,
+        MoveTo(0, u16::try_from(row).unwrap_or(u16::MAX))
+      )?;
+
+      self.stdout.replace_line(line.map(String::as_str))?;
+    }
+
+    self.stdout.end_synchronized_update()?;
+
+    self.fullscreen = Some(next);
+
+    Ok(())
+  }
+
   fn encode(lines: Vec<LineComponent>) -> Vec<String> {
     lines
       .into_iter()
@@ -178,6 +235,7 @@ impl<W: Default + Write> Default for Renderer<W> {
   fn default() -> Self {
     Self {
       current: None,
+      fullscreen: None,
       stdout: W::default(),
     }
   }
@@ -187,6 +245,10 @@ impl<W: Default + Write> Default for Renderer<W> {
 impl<W: Write> Drop for Renderer<W> {
   fn drop(&mut self) {
     let _ = self.stdout.end_synchronized_update();
+
+    if self.fullscreen.is_some() {
+      let _ = queue!(self.stdout, LeaveAlternateScreen);
+    }
 
     let _ = crossterm::execute!(
       self.stdout,
@@ -377,6 +439,42 @@ mod tests {
     assert_eq!(
       String::from_utf8(renderer.stdout.clone()).unwrap(),
       "\x1b[?2026h\x1b[1G\x1b[2Kfoo\r\n\x1b[1G\x1b[2Kbar\x1b[?2026l",
+    );
+  }
+
+  #[test]
+  fn fullscreen() {
+    let frame = |lines: &[&str]| {
+      Frame::new(
+        lines.iter().map(ToString::to_string).collect(),
+        Dimensions {
+          height: 24,
+          width: 80,
+        },
+      )
+    };
+
+    let mut renderer = TestRenderer::default();
+
+    renderer.draw_fullscreen(frame(&["foo", "bar"])).unwrap();
+
+    assert_eq!(
+      String::from_utf8(renderer.stdout.split_off(0)).unwrap(),
+      "\x1b[?2026h\x1b[?1049h\x1b[2J\x1b[1;1H\x1b[1G\x1b[2Kfoo\x1b[2;1H\x1b[1G\x1b[2Kbar\x1b[?2026l",
+    );
+
+    renderer.draw_fullscreen(frame(&["foo", "baz"])).unwrap();
+
+    assert_eq!(
+      String::from_utf8(renderer.stdout.split_off(0)).unwrap(),
+      "\x1b[?2026h\x1b[2;1H\x1b[1G\x1b[2Kbaz\x1b[?2026l",
+    );
+
+    renderer.draw_frame(&[], frame(&["qux"])).unwrap();
+
+    assert_eq!(
+      String::from_utf8(renderer.stdout.split_off(0)).unwrap(),
+      "\x1b[?1049l\x1b[?2026h\x1b[1G\x1b[2Kqux\x1b[?2026l",
     );
   }
 

@@ -4,8 +4,8 @@ use super::*;
 pub(crate) struct State {
   pub(crate) composer: Composer,
   pub(crate) next_run_id: u64,
+  pub(crate) pager: Option<Pager>,
   pub(crate) queued_inputs: VecDeque<String>,
-  pub(crate) reasoning_expanded: bool,
   pub(crate) run: Option<Run>,
   pub(crate) session: Session,
   pub(crate) should_quit: bool,
@@ -21,6 +21,25 @@ impl State {
   }
 
   fn handle_action(&mut self, action: Action) -> Vec<Effect> {
+    if let Some(pager) = &mut self.pager {
+      match action {
+        Action::Interrupt | Action::Quit | Action::ToggleTranscript => {
+          self.pager = None;
+        }
+        Action::SelectNext => pager.offset = pager.offset.saturating_sub(1),
+        Action::SelectPrevious => {
+          pager.offset = pager.offset.saturating_add(1);
+        }
+        Action::CompleteCommand
+        | Action::Edit(_)
+        | Action::Paste(_)
+        | Action::Submit
+        | Action::SubmitImmediately => {}
+      }
+
+      return Vec::new();
+    }
+
     if action == Action::Quit && self.run.is_some() {
       return self
         .interrupt_agent()
@@ -46,9 +65,7 @@ impl State {
         Action::Interrupt => {
           self.resolve_approval(ToolApproval::Denied);
         }
-        Action::ToggleReasoning => {
-          self.reasoning_expanded = !self.reasoning_expanded;
-        }
+        Action::ToggleTranscript => self.pager = Some(Pager::default()),
         Action::CompleteCommand
         | Action::Edit(_)
         | Action::Paste(_)
@@ -84,9 +101,7 @@ impl State {
         Action::Submit | Action::SubmitImmediately => {
           return self.submit(&action);
         }
-        Action::ToggleReasoning => {
-          self.reasoning_expanded = !self.reasoning_expanded;
-        }
+        Action::ToggleTranscript => self.pager = Some(Pager::default()),
       },
     }
 
@@ -216,6 +231,7 @@ impl State {
               .collect();
           }
           AgentEvent::ToolApprovalRequest(request) => {
+            self.pager = None;
             run.approval = Some(request);
           }
         }
@@ -308,8 +324,8 @@ impl State {
         history,
       ),
       next_run_id: 0,
+      pager: None,
       queued_inputs: VecDeque::new(),
-      reasoning_expanded: false,
       run: None,
       session,
       should_quit: false,

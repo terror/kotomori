@@ -27,7 +27,8 @@ use {
     queue,
     terminal::{
       self as crossterm_terminal, BeginSynchronizedUpdate, Clear, ClearType,
-      EndSynchronizedUpdate, enable_raw_mode,
+      EndSynchronizedUpdate, EnterAlternateScreen, LeaveAlternateScreen,
+      enable_raw_mode,
     },
   },
   database::Database,
@@ -50,6 +51,7 @@ use {
   model::Model,
   options::Options,
   output::Output,
+  pager::Pager,
   patch::Patch,
   path_ext::PathExt,
   process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop},
@@ -198,6 +200,7 @@ mod message_update;
 mod model;
 mod options;
 mod output;
+mod pager;
 mod patch;
 mod path_ext;
 mod provider;

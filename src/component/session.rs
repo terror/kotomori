@@ -17,7 +17,7 @@ impl Component for SessionComponent<'_> {
       })
       .push(HintComponent)
       .push(TranscriptComponent {
-        reasoning_expanded: state.reasoning_expanded,
+        reasoning_expanded: false,
         run: state.run.as_ref(),
         state: &state.session.transcript,
       })

@@ -69,7 +69,7 @@ impl ResumePicker {
       Action::SelectPrevious => {
         self.selection.select_previous(self.filtered_len());
       }
-      Action::CompleteCommand | Action::Edit(_) | Action::ToggleReasoning => {}
+      Action::CompleteCommand | Action::Edit(_) | Action::ToggleTranscript => {}
     }
 
     None

@@ -1,7 +1,10 @@
 use super::*;
 
 #[derive(Debug)]
-pub(crate) struct Output {
-  pub(crate) history: Vec<LineComponent>,
-  pub(crate) live: Vec<LineComponent>,
+pub(crate) enum Output {
+  Fullscreen(Vec<LineComponent>),
+  Inline {
+    history: Vec<LineComponent>,
+    live: Vec<LineComponent>,
+  },
 }

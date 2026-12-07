@@ -7,25 +7,51 @@ pub(crate) struct ViewComponent<'a> {
 }
 
 impl ViewComponent<'_> {
-  pub(crate) fn layout(
-    &mut self,
-    dimensions: Dimensions,
-  ) -> Vec<LineComponent> {
+  pub(crate) fn layout(&mut self, dimensions: Dimensions) -> Output {
     let padding = PaddingComponent { padding: 2 };
 
-    padding.layout(dimensions.width, |width| match self.screen {
-      Screen::Quit => Vec::new(),
-      Screen::Resume(picker) => {
-        ResumePickerComponent { picker }.layout(Dimensions {
-          width,
-          ..dimensions
-        })
-      }
-      Screen::Session(state) => SessionComponent {
-        first_draw_duration: self.first_draw_duration,
-        state,
-      }
-      .render(width),
-    })
+    match self.screen {
+      Screen::Quit => Output::Inline {
+        history: Vec::new(),
+        live: Vec::new(),
+      },
+      Screen::Resume(picker) => Output::Inline {
+        history: Vec::new(),
+        live: padding.layout(dimensions.width, |width| {
+          ResumePickerComponent { picker }.layout(Dimensions {
+            width,
+            ..dimensions
+          })
+        }),
+      },
+      Screen::Session(state) => match &mut **state {
+        State {
+          pager: Some(pager),
+          run,
+          session,
+          ..
+        } => Output::Fullscreen(padding.layout(dimensions.width, |width| {
+          PagerComponent {
+            pager,
+            run: run.as_ref(),
+            transcript: &session.transcript,
+          }
+          .layout(Dimensions {
+            width,
+            ..dimensions
+          })
+        })),
+        state => Output::Inline {
+          history: Vec::new(),
+          live: padding.layout(dimensions.width, |width| {
+            SessionComponent {
+              first_draw_duration: self.first_draw_duration,
+              state,
+            }
+            .render(width)
+          }),
+        },
+      },
+    }
   }
 }
