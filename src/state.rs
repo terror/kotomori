@@ -244,6 +244,7 @@ impl State {
           .chain(once(Effect::SaveSession))
           .collect();
       }
+      Event::Resize => {}
       Event::SessionForked(result) => match result {
         Ok(session) => {
           self.session = session;

@@ -103,6 +103,7 @@ impl App {
         Event::Error(error) => bail!("failed to read terminal input: {error}"),
         Event::Agent { .. }
         | Event::ClipboardCopied(_)
+        | Event::Resize
         | Event::SessionForked(_)
         | Event::SessionSaved(_)
         | Event::Tick(_) => {}
@@ -132,15 +133,16 @@ impl App {
           }
         };
 
-        let action = match event {
+        let event = match event {
           CrosstermEvent::Key(key) if key.kind == KeyEventKind::Press => {
-            Action::from_key(&key)
+            Event::Action(Action::from_key(&key))
           }
-          CrosstermEvent::Paste(input) => Action::Paste(input),
+          CrosstermEvent::Paste(input) => Event::Action(Action::Paste(input)),
+          CrosstermEvent::Resize(..) => Event::Resize,
           _ => continue,
         };
 
-        if sender.send(Event::Action(action)).is_err() {
+        if sender.send(event).is_err() {
           return;
         }
       }
@@ -180,6 +182,8 @@ impl App {
 
     let mut tick_interval = interval(Self::TICK_INTERVAL);
 
+    tick_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
+
     while !self.screen.should_quit() {
       renderer.draw(|dimensions| {
         ViewComponent {
@@ -202,7 +206,7 @@ impl App {
 
           self.handle_event(event)?;
         }
-        _ = tick_interval.tick() => {
+        _ = tick_interval.tick(), if self.screen.is_running() => {
           self.handle_event(Event::Tick(Self::TICK_INTERVAL))?;
         }
       }
