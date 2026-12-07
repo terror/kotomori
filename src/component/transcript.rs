@@ -24,12 +24,12 @@ impl<'a> TranscriptComponent<'a> {
         stack.push(LineComponent::from([
           Span::styled(
             Self::FRAMES[run.frame % Self::FRAMES.len()],
-            Style::Accent,
+            theme::ACCENT,
           ),
-          Span::styled(" Working...", Style::Secondary),
+          Span::styled(" Working...", theme::SECONDARY),
           Span::styled(
             format!(" ({} • Esc to interrupt)", run.elapsed.format()),
-            Style::Muted,
+            theme::MUTED,
           ),
         ]))
       }
@@ -57,13 +57,13 @@ impl<'a> TranscriptComponent<'a> {
 
             let component =
               StackComponent::default().push(LineComponent::from([
-                Span::styled("Thinking...", Style::Muted),
+                Span::styled("Thinking...", theme::MUTED),
               ]));
 
             stack.push(if self.reasoning_expanded {
               component.push(
                 LinesComponent::raw(reasoning.lines())
-                  .gutter(Span::styled("  │ ", Style::Muted)),
+                  .gutter(Span::styled("  │ ", theme::MUTED)),
               )
             } else {
               component
@@ -131,7 +131,7 @@ impl<'a> TranscriptComponent<'a> {
             TranscriptEntry::Interrupted => {
               stack.push(LineComponent::from([Span::styled(
                 "■ Conversation interrupted, tell the model what to do differently.",
-                Style::Danger,
+                theme::DANGER,
               )]))
             }
             TranscriptEntry::Message(Message::User(content)) => content
@@ -140,7 +140,7 @@ impl<'a> TranscriptComponent<'a> {
               .fold(stack, |stack, text| {
                 stack.push(
                   LinesComponent::raw(text.split('\n'))
-                    .gutter(Span::styled("│ ", Style::Accent)),
+                    .gutter(Span::styled("│ ", theme::ACCENT)),
                 )
               }),
             TranscriptEntry::Notice(notice) => {
@@ -191,14 +191,14 @@ mod tests {
       .render(80),
       [
         LineComponent::from([
-          Span::styled("│ ", Style::Accent),
+          Span::styled("│ ", theme::ACCENT),
           Span::raw("foo"),
         ]),
         LineComponent::blank(),
         LineComponent::from([
-          Span::styled("✦", Style::Accent),
-          Span::styled(" Working...", Style::Secondary),
-          Span::styled(" (0s • Esc to interrupt)", Style::Muted),
+          Span::styled("✦", theme::ACCENT),
+          Span::styled(" Working...", theme::SECONDARY),
+          Span::styled(" (0s • Esc to interrupt)", theme::MUTED),
         ]),
       ]
     );
@@ -226,12 +226,12 @@ mod tests {
         }
         .render(80),
         [
-          LineComponent::from([Span::styled("Thinking...", Style::Muted,)]),
+          LineComponent::from([Span::styled("Thinking...", theme::MUTED,)]),
           LineComponent::blank(),
           LineComponent::from([
-            Span::styled("✧", Style::Accent),
-            Span::styled(" Working...", Style::Secondary),
-            Span::styled(" (1m 1s • Esc to interrupt)", Style::Muted),
+            Span::styled("✧", theme::ACCENT),
+            Span::styled(" Working...", theme::SECONDARY),
+            Span::styled(" (1m 1s • Esc to interrupt)", theme::MUTED),
           ]),
         ]
       );
@@ -281,10 +281,7 @@ mod tests {
 
     case("**foo", Span::raw("**foo"));
 
-    case(
-      "**foo**",
-      Span::styled("foo", Style::Markdown(anstyle::Style::new().bold())),
-    );
+    case("**foo**", Span::styled("foo", Style::new().bold()));
   }
 
   #[test]
@@ -354,20 +351,20 @@ mod tests {
       .render(80),
       [
         LineComponent::from([
-          Span::styled("│ ", Style::Accent),
+          Span::styled("│ ", theme::ACCENT),
           Span::raw("foo"),
         ]),
         LineComponent::from([
-          Span::styled("│ ", Style::Accent),
+          Span::styled("│ ", theme::ACCENT),
           Span::raw("bar"),
         ]),
         LineComponent::from([
-          Span::styled("│ ", Style::Accent),
+          Span::styled("│ ", theme::ACCENT),
           Span::raw("baz"),
         ]),
         LineComponent::blank(),
         LineComponent::from([
-          Span::styled("●", Style::Success),
+          Span::styled("●", theme::SUCCESS),
           Span::raw(" "),
           Span::raw("Ran rg --files"),
         ]),
@@ -419,13 +416,13 @@ mod tests {
       .render(80),
       [
         LineComponent::from([
-          Span::styled("●", Style::Accent),
+          Span::styled("●", theme::ACCENT),
           Span::raw(" "),
           Span::raw("Running bar"),
         ]),
         LineComponent::blank(),
         LineComponent::from([
-          Span::styled("●", Style::Success),
+          Span::styled("●", theme::SUCCESS),
           Span::raw(" "),
           Span::raw("Ran bar"),
         ]),

@@ -14,13 +14,13 @@ impl Component for ToolInvocationComponent<'_> {
   fn render(&self, width: u16) -> Vec<LineComponent> {
     let (symbol, symbol_style, tense) = match self.result {
       Some(result) if result.outcome == ToolOutcome::Failure => {
-        ("●", Style::Danger, ToolActionTense::Failed)
+        ("●", theme::DANGER, ToolActionTense::Failed)
       }
-      Some(_) => ("●", Style::Success, ToolActionTense::Completed),
-      None => ("●", Style::Accent, ToolActionTense::Progressive),
+      Some(_) => ("●", theme::SUCCESS, ToolActionTense::Completed),
+      None => ("●", theme::ACCENT, ToolActionTense::Progressive),
     };
 
-    let gutter = LineComponent::styled("  │ ", Style::Muted);
+    let gutter = LineComponent::styled("  │ ", theme::MUTED);
 
     let output_width =
       width.saturating_sub(u16::try_from(gutter.width()).unwrap_or(u16::MAX));
@@ -41,7 +41,7 @@ impl Component for ToolInvocationComponent<'_> {
       ]))
       .extend(details.into_iter().map(|(label, value)| {
         LineComponent::from([
-          Span::styled(format!("{label} "), Style::Muted),
+          Span::styled(format!("{label} "), theme::MUTED),
           Span::raw(value),
         ])
         .gutter(gutter.clone())
@@ -66,7 +66,7 @@ impl Component for ToolInvocationComponent<'_> {
               "... {omitted} more {}",
               if omitted == 1 { "line" } else { "lines" }
             ),
-            Style::Muted,
+            theme::MUTED,
           )]));
         }
 
@@ -106,11 +106,11 @@ mod tests {
         }
         .render(9),
         once(LineComponent::from([
-          Span::styled("●", Style::Success),
+          Span::styled("●", theme::SUCCESS),
           Span::raw(" Ran bar"),
         ]))
         .chain(expected.iter().cloned().map(|line| {
-          LineComponent::styled("  │ ", Style::Muted).append(line)
+          LineComponent::styled("  │ ", theme::MUTED).append(line)
         }))
         .collect::<Vec<_>>(),
       );
@@ -122,10 +122,10 @@ mod tests {
         LineComponent::raw("👩‍💻..."),
         LineComponent::raw("bar"),
         LineComponent::raw("baz"),
-        LineComponent::from([Span::styled("... 3", Style::Muted)]),
-        LineComponent::from([Span::styled(" more", Style::Muted)]),
-        LineComponent::from([Span::styled(" line", Style::Muted)]),
-        LineComponent::from([Span::styled("s", Style::Muted)]),
+        LineComponent::from([Span::styled("... 3", theme::MUTED)]),
+        LineComponent::from([Span::styled(" more", theme::MUTED)]),
+        LineComponent::from([Span::styled(" line", theme::MUTED)]),
+        LineComponent::from([Span::styled("s", theme::MUTED)]),
       ],
     );
 
@@ -135,9 +135,9 @@ mod tests {
         LineComponent::raw("👩‍💻..."),
         LineComponent::raw("bar"),
         LineComponent::raw("baz"),
-        LineComponent::from([Span::styled("... 1", Style::Muted)]),
-        LineComponent::from([Span::styled(" more", Style::Muted)]),
-        LineComponent::from([Span::styled(" line", Style::Muted)]),
+        LineComponent::from([Span::styled("... 1", theme::MUTED)]),
+        LineComponent::from([Span::styled(" more", theme::MUTED)]),
+        LineComponent::from([Span::styled(" line", theme::MUTED)]),
       ],
     );
 
@@ -175,17 +175,17 @@ mod tests {
       .render(10),
       [
         LineComponent::from([
-          Span::styled("●", Style::Success),
+          Span::styled("●", theme::SUCCESS),
           Span::raw(" "),
           Span::raw("Ran bar"),
         ]),
         LineComponent::from([
-          Span::styled("  │ ", Style::Muted),
-          Span::styled("cwd ", Style::Muted),
+          Span::styled("  │ ", theme::MUTED),
+          Span::styled("cwd ", theme::MUTED),
           Span::raw("fo"),
         ]),
         LineComponent::from([
-          Span::styled("  │ ", Style::Muted),
+          Span::styled("  │ ", theme::MUTED),
           Span::raw("obar"),
         ]),
       ],

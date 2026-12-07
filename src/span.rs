@@ -49,7 +49,7 @@ impl Span {
   }
 
   pub(crate) fn raw(text: impl Into<String>) -> Self {
-    Self::new(text, Style::None)
+    Self::new(text, Style::new())
   }
 
   pub(crate) fn styled(text: impl Into<String>, style: Style) -> Self {
@@ -70,7 +70,7 @@ mod tests {
       r"\u{9b}\u{9c}\u{9d}界",
     );
 
-    for span in [Span::raw(input), Span::styled(input, Style::Accent)] {
+    for span in [Span::raw(input), Span::styled(input, theme::ACCENT)] {
       assert_eq!(span.text, expected);
     }
   }

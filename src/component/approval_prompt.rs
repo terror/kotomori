@@ -10,16 +10,16 @@ impl Component for ApprovalPromptComponent<'_> {
     LinesComponent {
       lines: vec![
         LineComponent::from([
-          Span::styled("?", Style::Accent),
+          Span::styled("?", theme::ACCENT),
           Span::raw(" Approve "),
           Span::raw(self.request.invocation.to_string()),
           Span::raw("?"),
         ]),
         LineComponent::from([
-          Span::styled("y", Style::Success),
-          Span::styled(" approve · ", Style::Muted),
-          Span::styled("n/Esc", Style::Danger),
-          Span::styled(" deny", Style::Muted),
+          Span::styled("y", theme::SUCCESS),
+          Span::styled(" approve · ", theme::MUTED),
+          Span::styled("n/Esc", theme::DANGER),
+          Span::styled(" deny", theme::MUTED),
         ]),
       ],
     }

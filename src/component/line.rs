@@ -198,17 +198,9 @@ impl Component for LineComponent {
 impl Display for LineComponent {
   fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
     for span in &self.spans {
-      if span.style == Style::None {
-        write!(f, "{}", span.text)?;
-      } else {
-        write!(
-          f,
-          "{}{}{}",
-          span.style.sequence(),
-          span.text,
-          Style::None.sequence()
-        )?;
-      }
+      let style = anstyle::Style::from(span.style);
+
+      write!(f, "{style}{}{style:#}", span.text)?;
     }
 
     Ok(())
@@ -278,15 +270,15 @@ mod tests {
   fn construction_normalizes_spans() {
     let line = LineComponent::from([
       Span::raw(""),
-      Span::styled("foo", Style::Accent),
-      Span::styled("", Style::Muted),
+      Span::styled("foo", theme::ACCENT),
+      Span::styled("", theme::MUTED),
     ])
-    .append(Span::styled("bar", Style::Accent))
+    .append(Span::styled("bar", theme::ACCENT))
     .append(Span::raw("baz"));
 
     assert_eq!(
       Vec::<Span>::from(line),
-      [Span::styled("foobar", Style::Accent), Span::raw("baz")],
+      [Span::styled("foobar", theme::ACCENT), Span::raw("baz")],
     );
   }
 
@@ -298,9 +290,9 @@ mod tests {
   #[test]
   fn displays_escaped_control_characters_inside_style() {
     assert_eq!(
-      LineComponent::from([Span::styled("\x1b[31mfoo", Style::Accent)])
+      LineComponent::from([Span::styled("\x1b[31mfoo", theme::ACCENT)])
         .to_string(),
-      "\x1b[36;1m\\u{1b}[31mfoo\x1b[0m",
+      "\x1b[1m\x1b[36m\\u{1b}[31mfoo\x1b[0m",
     );
   }
 
@@ -310,13 +302,7 @@ mod tests {
       LineComponent::from([
         Span::styled(
           "foo",
-          Style::Markdown(
-            anstyle::Style::new()
-              .bold()
-              .italic()
-              .underline()
-              .strikethrough()
-          ),
+          Style::new().bold().italic().underlined().crossed_out(),
         ),
         Span::raw("bar"),
       ])
@@ -330,11 +316,11 @@ mod tests {
     assert_eq!(
       LineComponent::from([
         Span::raw("a"),
-        Span::styled("b", Style::Accent),
+        Span::styled("b", theme::ACCENT),
         Span::raw("c"),
       ])
       .to_string(),
-      "a\x1b[36;1mb\x1b[0mc",
+      "a\x1b[1m\x1b[36mb\x1b[0mc",
     );
   }
 
@@ -391,14 +377,14 @@ mod tests {
 
   #[test]
   fn rendering_keeps_graphemes_across_style_boundaries() {
-    let emoji = LineComponent::styled("👩", Style::Accent)
-      .append(Span::styled("\u{200d}💻", Style::Muted));
+    let emoji = LineComponent::styled("👩", theme::ACCENT)
+      .append(Span::styled("\u{200d}💻", theme::MUTED));
 
     assert_eq!(
-      LineComponent::styled("foo", Style::Accent)
+      LineComponent::styled("foo", theme::ACCENT)
         .append(emoji.clone())
         .render(3),
-      [LineComponent::styled("foo", Style::Accent), emoji],
+      [LineComponent::styled("foo", theme::ACCENT), emoji],
     );
   }
 
@@ -414,7 +400,7 @@ mod tests {
   fn rendering_preserves_plain_text_content() {
     let line = LineComponent::from([
       Span::raw("foo"),
-      Span::styled("bar", Style::Accent),
+      Span::styled("bar", theme::ACCENT),
       Span::raw("baz"),
     ]);
 
@@ -432,13 +418,13 @@ mod tests {
   fn rendering_preserves_style_boundaries() {
     assert_eq!(
       LineComponent::from([
-        Span::styled("foo", Style::Accent),
-        Span::styled("bar", Style::Muted),
+        Span::styled("foo", theme::ACCENT),
+        Span::styled("bar", theme::MUTED),
       ])
       .render(6),
       [LineComponent::from([
-        Span::styled("foo", Style::Accent),
-        Span::styled("bar", Style::Muted),
+        Span::styled("foo", theme::ACCENT),
+        Span::styled("bar", theme::MUTED),
       ])],
     );
   }
@@ -447,16 +433,16 @@ mod tests {
   fn renders_across_style_boundaries() {
     assert_eq!(
       LineComponent::from([
-        Span::styled("foo", Style::Accent),
-        Span::styled("bar", Style::Muted),
+        Span::styled("foo", theme::ACCENT),
+        Span::styled("bar", theme::MUTED),
       ])
       .render(4),
       [
         LineComponent::from([
-          Span::styled("foo", Style::Accent),
-          Span::styled("b", Style::Muted),
+          Span::styled("foo", theme::ACCENT),
+          Span::styled("b", theme::MUTED),
         ]),
-        LineComponent::from([Span::styled("ar", Style::Muted)]),
+        LineComponent::from([Span::styled("ar", theme::MUTED)]),
       ],
     );
   }
@@ -490,10 +476,10 @@ mod tests {
   #[test]
   fn renders_styled_text_at_width() {
     assert_eq!(
-      LineComponent::from([Span::styled("foobar", Style::Accent)]).render(3),
+      LineComponent::from([Span::styled("foobar", theme::ACCENT)]).render(3),
       [
-        LineComponent::from([Span::styled("foo", Style::Accent)]),
-        LineComponent::from([Span::styled("bar", Style::Accent)]),
+        LineComponent::from([Span::styled("foo", theme::ACCENT)]),
+        LineComponent::from([Span::styled("bar", theme::ACCENT)]),
       ],
     );
   }

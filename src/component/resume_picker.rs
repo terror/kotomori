@@ -24,14 +24,14 @@ impl ResumePickerComponent<'_> {
               first_draw_duration: None,
             })
             .push(LineComponent::from([
-              Span::styled("Search previous sessions. Press ", Style::Muted),
-              Span::styled("Enter", Style::Secondary),
-              Span::styled(" to resume, ", Style::Muted),
-              Span::styled("Esc", Style::Secondary),
-              Span::styled(" to cancel.", Style::Muted),
+              Span::styled("Search previous sessions. Press ", theme::MUTED),
+              Span::styled("Enter", theme::SECONDARY),
+              Span::styled(" to resume, ", theme::MUTED),
+              Span::styled("Esc", theme::SECONDARY),
+              Span::styled(" to cancel.", theme::MUTED),
             ]))
             .push(TextFieldComponent {
-              label: LineComponent::styled("Search: ", Style::Muted),
+              label: LineComponent::styled("Search: ", theme::MUTED),
               value: &picker.query,
             }),
         )
@@ -59,16 +59,16 @@ impl ResumePickerComponent<'_> {
     let selected = picker.selection.index(filtered.len());
 
     let items = if filtered.is_empty() {
-      vec![LineComponent::styled("No matching sessions.", Style::Muted)]
+      vec![LineComponent::styled("No matching sessions.", theme::MUTED)]
     } else {
       filtered
         .into_iter()
         .enumerate()
         .map(|(index, session)| {
           let (marker, style) = if selected == Some(index) {
-            ("> ", Style::Accent)
+            ("> ", theme::ACCENT)
           } else {
-            ("  ", Style::Secondary)
+            ("  ", theme::SECONDARY)
           };
 
           LineComponent::from([
@@ -77,8 +77,8 @@ impl ResumePickerComponent<'_> {
               session.title.as_deref().unwrap_or("Untitled session"),
               style,
             ),
-            Span::styled("  ", Style::Muted),
-            Span::styled(session.detail(), Style::Muted),
+            Span::styled("  ", theme::MUTED),
+            Span::styled(session.detail(), theme::MUTED),
           ])
         })
         .collect()

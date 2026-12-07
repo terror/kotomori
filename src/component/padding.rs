@@ -52,7 +52,7 @@ mod tests {
       .gap(1)
       .push(
         LinesComponent::raw(["foobar", ""])
-          .gutter(Span::styled("│ ", Style::Accent)),
+          .gutter(Span::styled("│ ", theme::ACCENT)),
       )
       .push(LineComponent::raw("baz"));
 
@@ -61,17 +61,17 @@ mod tests {
       [
         LineComponent::from([
           Span::raw("  "),
-          Span::styled("│ ", Style::Accent),
+          Span::styled("│ ", theme::ACCENT),
           Span::raw("foo"),
         ]),
         LineComponent::from([
           Span::raw("  "),
-          Span::styled("│ ", Style::Accent),
+          Span::styled("│ ", theme::ACCENT),
           Span::raw("bar"),
         ]),
         LineComponent::from([
           Span::raw("  "),
-          Span::styled("│ ", Style::Accent),
+          Span::styled("│ ", theme::ACCENT),
           Span::raw(""),
         ]),
         LineComponent::blank(),

@@ -18,7 +18,7 @@ impl Component for TextFieldComponent<'_> {
 
     label
       .append(LineComponent::raw(self.value).clip_start(remaining))
-      .append(Span::styled(" ", Style::Selection))
+      .append(Span::styled(" ", theme::SELECTION))
       .render(width)
   }
 }
@@ -33,13 +33,13 @@ mod tests {
     fn case(label: &str, width: u16, expected: &str) {
       assert_eq!(
         TextFieldComponent {
-          label: LineComponent::styled(label, Style::Muted),
+          label: LineComponent::styled(label, theme::MUTED),
           value: ""
         }
         .render(width),
         LineComponent::from([
-          Span::styled(expected, Style::Muted),
-          Span::styled(" ", Style::Selection),
+          Span::styled(expected, theme::MUTED),
+          Span::styled(" ", theme::SELECTION),
         ])
         .render(width),
       );
@@ -60,14 +60,14 @@ mod tests {
     fn case(value: &str, width: u16, label: &str, expected: &str) {
       assert_eq!(
         TextFieldComponent {
-          label: LineComponent::styled("foo: ", Style::Muted),
+          label: LineComponent::styled("foo: ", theme::MUTED),
           value
         }
         .render(width),
         LineComponent::from([
-          Span::styled(label, Style::Muted),
+          Span::styled(label, theme::MUTED),
           Span::raw(expected),
-          Span::styled(" ", Style::Selection),
+          Span::styled(" ", theme::SELECTION),
         ])
         .render(width),
       );
@@ -92,16 +92,16 @@ mod tests {
   fn preserves_label_styles() {
     assert_eq!(
       TextFieldComponent {
-        label: LineComponent::styled("foo", Style::Accent)
-          .append(Span::styled(": ", Style::Muted)),
+        label: LineComponent::styled("foo", theme::ACCENT)
+          .append(Span::styled(": ", theme::MUTED)),
         value: "foobar"
       }
       .render(9),
       [LineComponent::from([
-        Span::styled("foo", Style::Accent),
-        Span::styled(": ", Style::Muted),
+        Span::styled("foo", theme::ACCENT),
+        Span::styled(": ", theme::MUTED),
         Span::raw("bar"),
-        Span::styled(" ", Style::Selection),
+        Span::styled(" ", theme::SELECTION),
       ])],
     );
   }

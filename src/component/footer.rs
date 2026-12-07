@@ -15,7 +15,7 @@ impl Component for FooterComponent<'_> {
         "{} · {} · {directory}",
         self.model.provider, self.model.name
       ),
-      Style::Muted,
+      theme::MUTED,
     )])
     .render(width)
   }
@@ -35,7 +35,7 @@ mod tests {
       .render(80),
       [LineComponent::from([Span::styled(
         "foo · bar · baz",
-        Style::Muted
+        theme::MUTED
       )])]
     );
   }

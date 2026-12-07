@@ -57,6 +57,7 @@ use {
   process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop},
   provider::Provider,
   provider_sink::ProviderSink,
+  ratatui_core::style::{Color, Modifier, Style},
   ratatui_textarea::{CursorMove, DataCursor, Input, Key, TextArea},
   reasoning_ext::ReasoningExt,
   render_plan::RenderPlan,
@@ -111,7 +112,6 @@ use {
   },
   str_ext::StrExt,
   strum::{EnumIter, IntoEnumIterator},
-  style::Style,
   subcommand::Subcommand,
   tokio::{
     io::{AsyncRead, AsyncReadExt},
@@ -223,8 +223,8 @@ mod settings;
 mod span;
 mod state;
 mod str_ext;
-mod style;
 mod subcommand;
+mod theme;
 mod tool;
 mod tool_action_tense;
 mod tool_approval;

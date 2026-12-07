@@ -21,9 +21,7 @@ impl Component for MarkdownComponent<'_> {
         line
           .spans
           .into_iter()
-          .map(|span| {
-            Span::styled(span.content, style.patch(span.style).into())
-          })
+          .map(|span| Span::styled(span.content, style.patch(span.style)))
           .collect::<LineComponent>()
           .render(width)
       })
@@ -35,8 +33,8 @@ impl Component for MarkdownComponent<'_> {
 struct MarkdownStyleSheet;
 
 impl tui_markdown::StyleSheet for MarkdownStyleSheet {
-  fn code(&self) -> ratatui_core::style::Style {
-    ratatui_core::style::Style::new().fg(ratatui_core::style::Color::Cyan)
+  fn code(&self) -> Style {
+    Style::new().fg(Color::Cyan)
   }
 
   fn code_block_fence(&self) -> &'static str {
@@ -61,7 +59,7 @@ mod tests {
       .render(80),
       [LineComponent::from([Span::styled(
         r"foo\u{1b}[2J",
-        Style::Markdown(anstyle::Style::new().bold()),
+        Style::new().bold(),
       )])],
     );
   }
@@ -99,30 +97,15 @@ mod tests {
       [
         LineComponent::from([Span::styled(
           "foo",
-          Style::Markdown(
-            anstyle::Style::new()
-              .bold()
-              .italic()
-              .underline()
-              .bg_color(Some(anstyle::AnsiColor::Cyan.into()))
-          ),
+          Style::new().bold().italic().underlined().on_cyan(),
         )]),
         LineComponent::blank(),
         LineComponent::from([
-          Span::styled("bar", Style::Markdown(anstyle::Style::new().bold())),
+          Span::styled("bar", Style::new().bold()),
           Span::raw(" "),
-          Span::styled(
-            "baz",
-            Style::Markdown(anstyle::Style::new().strikethrough())
-          ),
+          Span::styled("baz", Style::new().crossed_out()),
           Span::raw(" "),
-          Span::styled(
-            "qux",
-            Style::Markdown(
-              anstyle::Style::new()
-                .fg_color(Some(anstyle::AnsiColor::Cyan.into()))
-            )
-          ),
+          Span::styled("qux", Style::new().cyan()),
         ]),
       ],
     );
@@ -195,7 +178,7 @@ mod tests {
       MarkdownComponent { text: "**foobar**" }.render(3),
       ["foo", "bar"].map(|text| LineComponent::from([Span::styled(
         text,
-        Style::Markdown(anstyle::Style::new().bold()),
+        Style::new().bold(),
       )])),
     );
   }

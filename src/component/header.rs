@@ -8,17 +8,17 @@ pub(crate) struct HeaderComponent {
 impl Component for HeaderComponent {
   fn render(&self, width: u16) -> Vec<LineComponent> {
     let mut spans = vec![
-      Span::styled(env!("CARGO_PKG_NAME"), Style::Accent),
+      Span::styled(env!("CARGO_PKG_NAME"), theme::ACCENT),
       Span::raw("  "),
-      Span::styled(env!("CARGO_PKG_VERSION"), Style::Muted),
+      Span::styled(env!("CARGO_PKG_VERSION"), theme::MUTED),
     ];
 
     if let Some(duration) = self.first_draw_duration {
       spans.extend([
-        Span::styled(" · ", Style::Muted),
+        Span::styled(" · ", theme::MUTED),
         Span::styled(
           format!("first draw {}ms", duration.as_millis()),
-          Style::Muted,
+          theme::MUTED,
         ),
       ]);
     }
@@ -39,11 +39,11 @@ mod tests {
       }
       .render(80),
       [LineComponent::from([
-        Span::styled(env!("CARGO_PKG_NAME"), Style::Accent),
+        Span::styled(env!("CARGO_PKG_NAME"), theme::ACCENT),
         Span::raw("  "),
-        Span::styled(env!("CARGO_PKG_VERSION"), Style::Muted),
-        Span::styled(" · ", Style::Muted),
-        Span::styled("first draw 42ms", Style::Muted),
+        Span::styled(env!("CARGO_PKG_VERSION"), theme::MUTED),
+        Span::styled(" · ", theme::MUTED),
+        Span::styled("first draw 42ms", theme::MUTED),
       ])],
     );
   }

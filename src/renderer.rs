@@ -196,7 +196,7 @@ impl<W: Write> Renderer<W> {
   fn encode(lines: Vec<LineComponent>) -> Vec<String> {
     lines
       .into_iter()
-      .map(|line| format!("{line}{}", Style::None.sequence()))
+      .map(|line| format!("{line}{}", anstyle::Reset.render()))
       .collect()
   }
 

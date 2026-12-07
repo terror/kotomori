@@ -30,7 +30,7 @@ impl Component for ComposerComponent<'_> {
 
           LineComponent::from([
             Span::raw(before),
-            Span::styled(under_cursor.to_string(), Style::Selection),
+            Span::styled(under_cursor.to_string(), theme::SELECTION),
             Span::raw(after),
           ])
         })
@@ -39,7 +39,7 @@ impl Component for ComposerComponent<'_> {
 
     StackComponent::default()
       .gap(1)
-      .push(input.gutter(Span::styled("│ ", Style::Accent)))
+      .push(input.gutter(Span::styled("│ ", theme::ACCENT)))
       .push(LinesComponent {
         lines: self
           .composer
@@ -50,12 +50,12 @@ impl Component for ComposerComponent<'_> {
               Span::styled(
                 command.input(),
                 match self.composer.selected_command_index() {
-                  Some(selected) if selected == index => Style::Accent,
-                  _ => Style::Secondary,
+                  Some(selected) if selected == index => theme::ACCENT,
+                  _ => theme::SECONDARY,
                 },
               ),
-              Span::styled("  ", Style::Muted),
-              Span::styled(command.description(), Style::Muted),
+              Span::styled("  ", theme::MUTED),
+              Span::styled(command.description(), theme::MUTED),
             ])
           })
           .collect(),

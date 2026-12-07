@@ -9,13 +9,13 @@ impl Component for ErrorComponent<'_> {
   fn render(&self, width: u16) -> Vec<LineComponent> {
     StackComponent::default()
       .push(LineComponent::from([
-        Span::styled("●", Style::Danger),
+        Span::styled("●", theme::DANGER),
         Span::raw(" "),
         Span::raw("Error"),
       ]))
       .push(
         LinesComponent::raw(self.error.lines())
-          .gutter(Span::styled("  │ ", Style::Muted)),
+          .gutter(Span::styled("  │ ", theme::MUTED)),
       )
       .render(width)
   }
@@ -31,16 +31,16 @@ mod tests {
       ErrorComponent { error: "foobar" }.render(8),
       [
         LineComponent::from([
-          Span::styled("●", Style::Danger),
+          Span::styled("●", theme::DANGER),
           Span::raw(" "),
           Span::raw("Error"),
         ]),
         LineComponent::from([
-          Span::styled("  │ ", Style::Muted),
+          Span::styled("  │ ", theme::MUTED),
           Span::raw("foob"),
         ]),
         LineComponent::from([
-          Span::styled("  │ ", Style::Muted),
+          Span::styled("  │ ", theme::MUTED),
           Span::raw("ar"),
         ]),
       ]

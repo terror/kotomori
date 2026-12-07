@@ -38,11 +38,11 @@ impl PagerComponent<'_> {
 
     lines.push(
       LineComponent::from([
-        Span::styled("Transcript. Press ", Style::Muted),
-        Span::styled("↑/↓", Style::Secondary),
-        Span::styled(" to scroll, ", Style::Muted),
-        Span::styled("Esc", Style::Secondary),
-        Span::styled(" to close.", Style::Muted),
+        Span::styled("Transcript. Press ", theme::MUTED),
+        Span::styled("↑/↓", theme::SECONDARY),
+        Span::styled(" to scroll, ", theme::MUTED),
+        Span::styled("Esc", theme::SECONDARY),
+        Span::styled(" to close.", theme::MUTED),
       ])
       .ellipsize(dimensions.width),
     );

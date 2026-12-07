@@ -32,9 +32,9 @@ mod tests {
     fn case(input: &str, width: u16, gutter: &str) {
       assert_eq!(
         LineComponent::raw("foo")
-          .gutter(Span::styled(input, Style::Muted))
+          .gutter(Span::styled(input, theme::MUTED))
           .render(width),
-        [LineComponent::styled(gutter, Style::Muted)],
+        [LineComponent::styled(gutter, theme::MUTED)],
       );
     }
 
@@ -53,19 +53,19 @@ mod tests {
     assert_eq!(
       LinesComponent::raw(["foobar"])
         .gutter(
-          LineComponent::styled("│", Style::Accent)
-            .append(Span::styled(" ", Style::Muted)),
+          LineComponent::styled("│", theme::ACCENT)
+            .append(Span::styled(" ", theme::MUTED)),
         )
         .render(5),
       [
         LineComponent::from([
-          Span::styled("│", Style::Accent),
-          Span::styled(" ", Style::Muted),
+          Span::styled("│", theme::ACCENT),
+          Span::styled(" ", theme::MUTED),
           Span::raw("foo"),
         ]),
         LineComponent::from([
-          Span::styled("│", Style::Accent),
-          Span::styled(" ", Style::Muted),
+          Span::styled("│", theme::ACCENT),
+          Span::styled(" ", theme::MUTED),
           Span::raw("bar"),
         ]),
       ]
