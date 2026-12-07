@@ -4,7 +4,6 @@ version = "0.4.2"
 description = "A coding agent"
 authors = ["Liam <liam@scalzulli.com>"]
 license = "CC0-1.0"
-homepage = "https://github.com/terror/kotomori"
 repository = "https://github.com/terror/kotomori"
 edition = "2024"
 autotests = false
