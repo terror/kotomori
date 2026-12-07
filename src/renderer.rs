@@ -36,7 +36,7 @@ impl Renderer {
 impl<W: Write> Renderer<W> {
   pub(crate) fn draw(
     &mut self,
-    render: impl FnOnce(Dimensions) -> Output,
+    render: impl FnOnce(Dimensions, bool) -> Output,
   ) -> Result {
     let (width, height) =
       crossterm_terminal::size().context("failed to read terminal size")?;
@@ -46,14 +46,24 @@ impl<W: Write> Renderer<W> {
       width,
     };
 
-    match render(dimensions) {
+    let reset = self
+      .current
+      .as_ref()
+      .is_none_or(|current| current.dimensions != dimensions);
+
+    match render(dimensions, reset) {
       Output::Fullscreen(mut lines) => {
         lines.truncate(dimensions.height);
 
         self.draw_fullscreen(Frame::new(Self::encode(lines), dimensions))?;
       }
-      Output::Inline { history, live } => {
+      Output::Inline {
+        clear,
+        history,
+        live,
+      } => {
         self.draw_frame(
+          clear,
           &Self::encode(history),
           Frame::new(Self::encode(live), dimensions),
         )?;
@@ -65,13 +75,18 @@ impl<W: Write> Renderer<W> {
     Ok(())
   }
 
-  fn draw_frame(&mut self, history: &[String], mut next: Frame) -> Result {
+  fn draw_frame(
+    &mut self,
+    clear: bool,
+    history: &[String],
+    mut next: Frame,
+  ) -> Result {
     if self.fullscreen.take().is_some() {
       queue!(self.stdout, LeaveAlternateScreen)?;
     }
 
-    if !history.is_empty() {
-      return self.insert(history, next);
+    if clear || !history.is_empty() {
+      return self.insert(clear, history, next);
     }
 
     let Some(current) = self.current.as_ref() else {
@@ -185,11 +200,11 @@ impl<W: Write> Renderer<W> {
       .collect()
   }
 
-  fn insert(&mut self, history: &[String], next: Frame) -> Result {
+  fn insert(&mut self, clear: bool, history: &[String], next: Frame) -> Result {
     self.stdout.begin_synchronized_update()?;
 
     let stale = match &self.current {
-      Some(current) if current.dimensions == next.dimensions => {
+      Some(current) if !clear && current.dimensions == next.dimensions => {
         self
           .stdout
           .move_to_row(current.last_row(), current.viewport_top)?;
@@ -289,6 +304,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["foo".into(), String::new()],
@@ -325,6 +341,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["foo".into(), "bar".into()],
@@ -361,6 +378,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["foo".into(), "bar".into(), "baz".into()],
@@ -397,6 +415,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           Vec::new(),
@@ -425,6 +444,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["foo".into(), "bar".into()],
@@ -470,7 +490,7 @@ mod tests {
       "\x1b[?2026h\x1b[2;1H\x1b[1G\x1b[2Kbaz\x1b[?2026l",
     );
 
-    renderer.draw_frame(&[], frame(&["qux"])).unwrap();
+    renderer.draw_frame(false, &[], frame(&["qux"])).unwrap();
 
     assert_eq!(
       String::from_utf8(renderer.stdout.split_off(0)).unwrap(),
@@ -483,6 +503,7 @@ mod tests {
     #[track_caller]
     fn case(
       current: Option<(&[&str], usize)>,
+      clear: bool,
       history: &[&str],
       next: (&[&str], usize),
       expected: &str,
@@ -501,6 +522,7 @@ mod tests {
 
       renderer
         .draw_frame(
+          clear,
           &history.iter().map(ToString::to_string).collect::<Vec<_>>(),
           frame(next),
         )
@@ -511,6 +533,7 @@ mod tests {
 
     case(
       None,
+      false,
       &["foo"],
       (&["bar"], 24),
       "\x1b[?2026h\x1b[1G\x1b[2Kfoo\r\n\x1b[1G\x1b[2Kbar\x1b[?2026l",
@@ -518,6 +541,7 @@ mod tests {
 
     case(
       Some((&["foo", "bar"], 24)),
+      false,
       &["baz"],
       (&["qux"], 24),
       "\x1b[?2026h\x1b[1A\x1b[1G\x1b[2Kbaz\r\n\x1b[1G\x1b[2Kqux\x1b[?2026l",
@@ -525,6 +549,7 @@ mod tests {
 
     case(
       Some((&["foo", "bar", "baz"], 24)),
+      false,
       &["qux"],
       (&[], 24),
       "\x1b[?2026h\x1b[2A\x1b[1G\x1b[2Kqux\r\n\x1b[1G\x1b[2K\r\n\x1b[1G\x1b[2K\x1b[1A\x1b[?2026l",
@@ -532,6 +557,7 @@ mod tests {
 
     case(
       Some((&["foo", "bar", "baz"], 2)),
+      false,
       &["qux"],
       (&["quux"], 2),
       "\x1b[?2026h\x1b[1A\x1b[1G\x1b[2Kqux\r\n\x1b[1G\x1b[2Kquux\x1b[?2026l",
@@ -539,6 +565,15 @@ mod tests {
 
     case(
       Some((&["foo"], 24)),
+      true,
+      &["bar"],
+      (&["baz"], 24),
+      "\x1b[?2026h\x1b[2J\x1b[1;1H\x1b[3J\x1b[1G\x1b[2Kbar\r\n\x1b[1G\x1b[2Kbaz\x1b[?2026l",
+    );
+
+    case(
+      Some((&["foo"], 24)),
+      false,
       &["bar"],
       (&["baz"], 25),
       "\x1b[?2026h\x1b[2J\x1b[1;1H\x1b[3J\x1b[1G\x1b[2Kbar\r\n\x1b[1G\x1b[2Kbaz\x1b[?2026l",
@@ -568,6 +603,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["foo".into(), "bar".into(), "bob".into(), "qux".into()],
@@ -604,6 +640,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["foo".into(), "qux".into(), "baz".into()],
@@ -640,6 +677,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["qux".into(), "bar".into(), "baz".into()],
@@ -674,6 +712,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["foo".into(), "bar".into()],
@@ -714,6 +753,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           frame.lines,
@@ -750,6 +790,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["foo".into(), "bar".into()],
@@ -784,6 +825,7 @@ mod tests {
 
     renderer
       .draw_frame(
+        false,
         &[],
         Frame::new(
           vec!["foo".into()],

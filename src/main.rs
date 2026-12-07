@@ -15,7 +15,7 @@ use {
   command::Command,
   command_child::CommandChild,
   command_executor::CommandExecutor,
-  component::{LineComponent, ViewComponent},
+  component::{LineComponent, StackComponent, ViewComponent},
   composer::Composer,
   config::Config,
   crossterm::{
@@ -134,6 +134,7 @@ use {
   transcript::Transcript,
   transcript_block::TranscriptBlock,
   transcript_entry::TranscriptEntry,
+  transcript_group::TranscriptGroup,
   unicode_segmentation::UnicodeSegmentation,
   unicode_width::UnicodeWidthStr,
   user_message_content::UserMessageContent,
@@ -235,6 +236,7 @@ mod tool_result;
 mod transcript;
 mod transcript_block;
 mod transcript_entry;
+mod transcript_group;
 mod user_message_content;
 mod write_ext;
 

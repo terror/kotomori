@@ -10,7 +10,7 @@ pub(crate) struct TranscriptComponent<'a> {
 impl<'a> TranscriptComponent<'a> {
   const FRAMES: &'static [&'static str] = &["✦", "✧", "✶", "✹", "✶", "✧"];
 
-  fn agent_activity(&self) -> StackComponent<'a> {
+  pub(crate) fn activity(&self) -> StackComponent<'a> {
     let Some(run) = self.run else {
       return StackComponent::default();
     };
@@ -79,10 +79,10 @@ impl<'a> TranscriptComponent<'a> {
       )
   }
 
-  fn entries(&self) -> StackComponent<'a> {
-    self
-      .state
-      .entries
+  pub(crate) fn groups(&self) -> Vec<TranscriptGroup<'a>> {
+    let entries = &self.state.entries;
+
+    entries
       .chunk_by(|left, right| {
         matches!(
           (left, right),
@@ -92,60 +92,80 @@ impl<'a> TranscriptComponent<'a> {
           )
         )
       })
-      .fold(
-        (StackComponent::default().gap(1), 0),
-        |(stack, index), entries| {
-          let group = entries.iter().enumerate().fold(
-            StackComponent::default(),
-            |stack, (offset, entry)| match entry {
-              TranscriptEntry::Draft(buffer) => {
-                stack.push(self.agent_content(TranscriptBlock::draft(
-                  buffer,
-                  &self.state.entries[index + offset + 1..],
-                )))
-              }
-              TranscriptEntry::Error(error) => {
-                stack.push(ErrorComponent { error })
-              }
-              TranscriptEntry::Interrupted => {
-                stack.push(LineComponent::from([Span::styled(
-                  "■ Conversation interrupted, tell the model what to do differently.",
-                  Style::Danger,
-                )]))
-              }
-              TranscriptEntry::Message(Message::Agent(message)) => {
-                stack.push(self.agent_content(TranscriptBlock::content(
-                  &message.content,
-                  &self.state.entries[index + offset + 1..],
-                )))
-              }
-              TranscriptEntry::Message(Message::User(content)) => {
-                content.iter().filter_map(UserMessageContent::text).fold(
-                  stack,
-                  |stack, text| {
-                    stack.push(
-                      LinesComponent::raw(text.split('\n'))
-                        .gutter(Span::styled("│ ", Style::Accent)),
-                    )
-                  },
-                )
-              }
-              TranscriptEntry::Notice(notice) => {
-                stack.push(LinesComponent::raw(notice.lines()))
-              }
-            },
-          );
+      .scan(0, |index, group| {
+        let start = *index;
+        *index += group.len();
+        Some((start, group))
+      })
+      .map(|(index, group)| {
+        let blocks = |offset: usize, entry: &'a TranscriptEntry| {
+          let following = &entries[index + offset + 1..];
 
-          (stack.push(group), index + entries.len())
-        },
-      )
-      .0
+          match entry {
+            TranscriptEntry::Draft(buffer) => {
+              TranscriptBlock::draft(buffer, following).collect::<Vec<_>>()
+            }
+            TranscriptEntry::Message(Message::Agent(message)) => {
+              TranscriptBlock::content(&message.content, following).collect()
+            }
+            _ => Vec::new(),
+          }
+        };
+
+        let pending = group.iter().enumerate().any(|(offset, entry)| {
+          blocks(offset, entry).iter().any(|block| {
+            matches!(block, TranscriptBlock::Tool { result: None, .. })
+          })
+        });
+
+        let component = group.iter().enumerate().fold(
+          StackComponent::default(),
+          |stack, (offset, entry)| match entry {
+            TranscriptEntry::Draft(_)
+            | TranscriptEntry::Message(Message::Agent(_)) => {
+              stack.push(self.agent_content(blocks(offset, entry)))
+            }
+            TranscriptEntry::Error(error) => {
+              stack.push(ErrorComponent { error })
+            }
+            TranscriptEntry::Interrupted => {
+              stack.push(LineComponent::from([Span::styled(
+                "■ Conversation interrupted, tell the model what to do differently.",
+                Style::Danger,
+              )]))
+            }
+            TranscriptEntry::Message(Message::User(content)) => content
+              .iter()
+              .filter_map(UserMessageContent::text)
+              .fold(stack, |stack, text| {
+                stack.push(
+                  LinesComponent::raw(text.split('\n'))
+                    .gutter(Span::styled("│ ", Style::Accent)),
+                )
+              }),
+            TranscriptEntry::Notice(notice) => {
+              stack.push(LinesComponent::raw(notice.lines()))
+            }
+          },
+        );
+
+        TranscriptGroup {
+          component,
+          pending,
+          user: matches!(group[0], TranscriptEntry::Message(Message::User(_))),
+        }
+      })
+      .collect()
   }
 }
 
 impl Component for TranscriptComponent<'_> {
   fn render(&self, width: u16) -> Vec<LineComponent> {
-    self.entries().push(self.agent_activity()).render(width)
+    StackComponent::default()
+      .gap(1)
+      .extend(self.groups().into_iter().map(|group| group.component))
+      .push(self.activity())
+      .render(width)
   }
 }
 

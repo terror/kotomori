@@ -6,14 +6,26 @@ pub(crate) struct PaddingComponent {
 }
 
 impl PaddingComponent {
+  fn amount(&self, width: u16) -> u16 {
+    self.padding.min(width.saturating_sub(1) / 2)
+  }
+
   pub(crate) fn layout(
     &self,
     width: u16,
     render: impl FnOnce(u16) -> Vec<LineComponent>,
   ) -> Vec<LineComponent> {
-    let padding = self.padding.min(width.saturating_sub(1) / 2);
+    self.pad(width, render(self.width(width)))
+  }
 
-    render(width - padding * 2)
+  pub(crate) fn pad(
+    &self,
+    width: u16,
+    lines: Vec<LineComponent>,
+  ) -> Vec<LineComponent> {
+    let padding = self.amount(width);
+
+    lines
       .into_iter()
       .map(|line| {
         if line.is_blank() {
@@ -23,6 +35,10 @@ impl PaddingComponent {
         }
       })
       .collect()
+  }
+
+  pub(crate) fn width(&self, width: u16) -> u16 {
+    width - self.amount(width) * 2
   }
 }
 

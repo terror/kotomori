@@ -7,6 +7,7 @@ pub(crate) struct State {
   pub(crate) pager: Option<Pager>,
   pub(crate) queued_inputs: VecDeque<String>,
   pub(crate) run: Option<Run>,
+  pub(crate) scrollback: Option<usize>,
   pub(crate) session: Session,
   pub(crate) should_quit: bool,
 }
@@ -327,6 +328,7 @@ impl State {
       pager: None,
       queued_inputs: VecDeque::new(),
       run: None,
+      scrollback: None,
       session,
       should_quit: false,
     }

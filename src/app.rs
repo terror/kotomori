@@ -56,6 +56,7 @@ impl App {
         };
 
         state.session = Session::new(&state.session.settings, now()?);
+        state.scrollback = None;
       }
       Effect::RunAgent { messages, run_id } => {
         if let Some(agent) = &mut self.agent {
@@ -185,12 +186,12 @@ impl App {
     tick_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
     while !self.screen.should_quit() {
-      renderer.draw(|dimensions| {
+      renderer.draw(|dimensions, reset| {
         ViewComponent {
           first_draw_duration,
           screen: &mut self.screen,
         }
-        .layout(dimensions)
+        .layout(dimensions, reset)
       })?;
 
       if let Some(started_at) = first_draw_started_at.take() {
