@@ -272,6 +272,7 @@ fn resume_picker_cancels_with_escape_and_ctrl_c() -> Result {
     .argument("resume")
     .key(Key::Escape)
     .expect_exit(0)
+    .expect_screen_excludes("Search previous sessions")
     .run()?;
 
   Test::new()

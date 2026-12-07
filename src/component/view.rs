@@ -20,16 +20,14 @@ impl ViewComponent<'_> {
         history: Vec::new(),
         live: Vec::new(),
       },
-      Screen::Resume(picker) => Output::Inline {
-        clear: false,
-        history: Vec::new(),
-        live: padding.layout(dimensions.width, |width| {
+      Screen::Resume(picker) => {
+        Output::Fullscreen(padding.layout(dimensions.width, |width| {
           ResumePickerComponent { picker }.layout(Dimensions {
             width,
             ..dimensions
           })
-        }),
-      },
+        }))
+      }
       Screen::Session(state) => match &mut **state {
         State {
           pager: Some(pager),
