@@ -22,7 +22,11 @@ impl State {
 
   fn handle_action(&mut self, action: Action) -> Vec<Effect> {
     if action == Action::Quit && self.run.is_some() {
-      return self.interrupt_agent();
+      return self
+        .interrupt_agent()
+        .into_iter()
+        .chain(self.run_next_queued())
+        .collect();
     }
 
     match self.run.as_ref().and_then(|run| run.approval.as_ref()) {
