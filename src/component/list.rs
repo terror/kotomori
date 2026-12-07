@@ -17,7 +17,7 @@ impl<C: Component> ListComponent<C> {
       |(mut rows, focus), (index, item)| {
         let start = rows.len();
 
-        rows.extend(item.render(dimensions.width));
+        rows.extend(item.lines(dimensions.width));
 
         let focus = if self.selected == Some(index) {
           start..rows.len()

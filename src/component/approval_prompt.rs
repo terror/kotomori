@@ -5,8 +5,8 @@ pub(crate) struct ApprovalPromptComponent<'a> {
   pub(crate) request: &'a ApprovalRequest,
 }
 
-impl Component for ApprovalPromptComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for ApprovalPromptComponent<'_> {
+  fn view(&self, _: u16) -> impl Component + '_ {
     LinesComponent {
       lines: vec![
         LineComponent::from([
@@ -23,6 +23,5 @@ impl Component for ApprovalPromptComponent<'_> {
         ]),
       ],
     }
-    .render(width)
   }
 }

@@ -17,7 +17,7 @@ impl PagerComponent<'_> {
       run: self.run,
       state: self.transcript,
     }
-    .render(dimensions.width);
+    .lines(dimensions.width);
 
     let height = dimensions.height.saturating_sub(2);
 

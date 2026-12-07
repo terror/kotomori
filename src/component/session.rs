@@ -58,7 +58,7 @@ impl SessionComponent<'_> {
       .into_iter()
       .skip(scrollback)
       .flat_map(|item| {
-        let lines = item.render(width);
+        let lines = item.lines(width);
 
         if lines.is_empty() {
           lines
@@ -98,7 +98,7 @@ impl SessionComponent<'_> {
         directory: &state.session.settings.directory,
         model: &state.session.settings.model,
       }))
-      .render(width);
+      .lines(width);
 
     (history, live, committed)
   }

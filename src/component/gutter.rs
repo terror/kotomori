@@ -6,19 +6,32 @@ pub(crate) struct GutterComponent<C> {
   pub(crate) gutter: LineComponent,
 }
 
+impl<C> GutterComponent<C> {
+  fn content_width(&self, width: u16) -> u16 {
+    width.saturating_sub(u16::try_from(self.gutter.width()).unwrap_or(u16::MAX))
+  }
+}
+
 impl<C: Component> Component for GutterComponent<C> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
-    let content_width = width
-      .saturating_sub(u16::try_from(self.gutter.width()).unwrap_or(u16::MAX));
+  fn height(&self, width: u16) -> u16 {
+    self.component.height(self.content_width(width))
+  }
 
-    let gutter = self.gutter.clip_end(width);
+  fn render(&self, area: Rect, buffer: &mut Buffer) {
+    let content_width = self.content_width(area.width);
 
-    self
-      .component
-      .render(content_width)
-      .into_iter()
-      .map(|line| gutter.clone().append(line))
-      .collect()
+    let height = self.height(area.width).min(area.height);
+
+    let gutter = self.gutter.clip_end(area.width);
+
+    for y in area.top()..area.top() + height {
+      Component::render(&gutter, Rect::new(area.x, y, area.width, 1), buffer);
+    }
+
+    self.component.render(
+      Rect::new(area.right() - content_width, area.y, content_width, height),
+      buffer,
+    );
   }
 }
 
@@ -33,7 +46,7 @@ mod tests {
       assert_eq!(
         LineComponent::raw("foo")
           .gutter(Span::styled(input, theme::MUTED))
-          .render(width),
+          .lines(width),
         [LineComponent::styled(gutter, theme::MUTED)],
       );
     }
@@ -56,7 +69,7 @@ mod tests {
           LineComponent::styled("│", theme::ACCENT)
             .append(Span::styled(" ", theme::MUTED)),
         )
-        .render(5),
+        .lines(5),
       [
         LineComponent::from([
           Span::styled("│", theme::ACCENT),

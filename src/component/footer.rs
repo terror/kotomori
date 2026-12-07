@@ -6,8 +6,8 @@ pub(crate) struct FooterComponent<'a> {
   pub(crate) model: &'a Model,
 }
 
-impl Component for FooterComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for FooterComponent<'_> {
+  fn view(&self, _: u16) -> impl Component + '_ {
     let directory = DirectoryDisplay::new(self.directory);
 
     LineComponent::from([Span::styled(
@@ -17,7 +17,6 @@ impl Component for FooterComponent<'_> {
       ),
       theme::MUTED,
     )])
-    .render(width)
   }
 }
 
@@ -32,7 +31,7 @@ mod tests {
         directory: &PathBuf::from("baz"),
         model: &Model::new("foo", "bar").unwrap()
       }
-      .render(80),
+      .lines(80),
       [LineComponent::from([Span::styled(
         "foo · bar · baz",
         theme::MUTED

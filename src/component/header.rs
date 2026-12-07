@@ -5,8 +5,8 @@ pub(crate) struct HeaderComponent {
   pub(crate) first_draw_duration: Option<Duration>,
 }
 
-impl Component for HeaderComponent {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for HeaderComponent {
+  fn view(&self, _: u16) -> impl Component + '_ {
     let mut spans = vec![
       Span::styled(env!("CARGO_PKG_NAME"), theme::ACCENT),
       Span::raw("  "),
@@ -23,7 +23,7 @@ impl Component for HeaderComponent {
       ]);
     }
 
-    LineComponent::from(spans).render(width)
+    LineComponent::from(spans)
   }
 }
 
@@ -37,7 +37,7 @@ mod tests {
       HeaderComponent {
         first_draw_duration: Some(Duration::from_millis(42))
       }
-      .render(80),
+      .lines(80),
       [LineComponent::from([
         Span::styled(env!("CARGO_PKG_NAME"), theme::ACCENT),
         Span::raw("  "),

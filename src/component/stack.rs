@@ -4,7 +4,7 @@ use super::*;
 #[must_use]
 pub(crate) struct StackComponent<'a> {
   children: Vec<Box<dyn Component + 'a>>,
-  gap: usize,
+  gap: u16,
 }
 
 impl<'a> StackComponent<'a> {
@@ -15,7 +15,7 @@ impl<'a> StackComponent<'a> {
     components.into_iter().fold(self, Self::push)
   }
 
-  pub(crate) fn gap(mut self, gap: usize) -> Self {
+  pub(crate) fn gap(mut self, gap: u16) -> Self {
     self.gap = gap;
 
     self
@@ -29,24 +29,40 @@ impl<'a> StackComponent<'a> {
 }
 
 impl Component for StackComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
-    let mut lines = Vec::new();
+  fn height(&self, width: u16) -> u16 {
+    self
+      .children
+      .iter()
+      .map(|child| child.height(width))
+      .filter(|height| *height > 0)
+      .fold(None, |total: Option<u16>, height| {
+        Some(total.map_or(height, |total| {
+          total.saturating_add(self.gap).saturating_add(height)
+        }))
+      })
+      .unwrap_or_default()
+  }
 
-    for component in &self.children {
-      let rows = component.render(width);
+  fn render(&self, area: Rect, buffer: &mut Buffer) {
+    self
+      .children
+      .iter()
+      .fold(None, |bottom: Option<u16>, child| {
+        let height = child.height(area.width);
 
-      if rows.is_empty() {
-        continue;
-      }
+        if height == 0 {
+          return bottom;
+        }
 
-      if !lines.is_empty() {
-        lines.resize_with(lines.len() + self.gap, LineComponent::blank);
-      }
+        let y = bottom.map_or(area.y, |bottom| bottom.saturating_add(self.gap));
 
-      lines.extend(rows);
-    }
+        child.render(
+          Rect::new(area.x, y, area.width, height).intersection(area),
+          buffer,
+        );
 
-    lines
+        Some(y.saturating_add(height))
+      });
   }
 }
 
@@ -77,7 +93,7 @@ mod tests {
       .push(LineComponent::blank());
 
     assert_eq!(
-      stack.render(80),
+      stack.lines(80),
       [
         LineComponent::blank(),
         LineComponent::raw("foo"),
@@ -94,7 +110,7 @@ mod tests {
   #[test]
   fn spacing() {
     #[track_caller]
-    fn case(gap: usize, children: &[&[&str]], expected: &[&str]) {
+    fn case(gap: u16, children: &[&[&str]], expected: &[&str]) {
       let stack = children
         .iter()
         .fold(StackComponent::default().gap(gap), |stack, child| {
@@ -102,7 +118,7 @@ mod tests {
         });
 
       assert_eq!(
-        stack.render(80),
+        stack.lines(80),
         expected
           .iter()
           .map(|line| LineComponent::raw(*line))

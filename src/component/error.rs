@@ -5,8 +5,8 @@ pub(crate) struct ErrorComponent<'a> {
   pub(crate) error: &'a str,
 }
 
-impl Component for ErrorComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for ErrorComponent<'_> {
+  fn view(&self, _: u16) -> impl Component + '_ {
     StackComponent::default()
       .push(LineComponent::from([
         Span::styled("●", theme::DANGER),
@@ -17,7 +17,6 @@ impl Component for ErrorComponent<'_> {
         LinesComponent::raw(self.error.lines())
           .gutter(Span::styled("  │ ", theme::MUTED)),
       )
-      .render(width)
   }
 }
 
@@ -28,7 +27,7 @@ mod tests {
   #[test]
   fn wraps_details_inside_gutter() {
     assert_eq!(
-      ErrorComponent { error: "foobar" }.render(8),
+      ErrorComponent { error: "foobar" }.lines(8),
       [
         LineComponent::from([
           Span::styled("●", theme::DANGER),

@@ -13,12 +13,20 @@ impl LinesComponent {
   }
 }
 
+impl LinesComponent {
+  fn wrap(&self, width: u16) -> impl Iterator<Item = LineComponent> + '_ {
+    self.lines.iter().flat_map(move |line| line.wrap(width))
+  }
+}
+
 impl Component for LinesComponent {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
-    self
-      .lines
-      .iter()
-      .flat_map(|line| line.render(width))
-      .collect()
+  fn height(&self, width: u16) -> u16 {
+    u16::try_from(self.wrap(width).count()).unwrap_or(u16::MAX)
+  }
+
+  fn render(&self, area: Rect, buffer: &mut Buffer) {
+    for (y, line) in (area.top()..area.bottom()).zip(self.wrap(area.width)) {
+      Component::render(&line, Rect::new(area.x, y, area.width, 1), buffer);
+    }
   }
 }

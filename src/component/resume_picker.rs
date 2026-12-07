@@ -35,7 +35,7 @@ impl ResumePickerComponent<'_> {
               value: &picker.query,
             }),
         )
-        .render(dimensions.width);
+        .lines(dimensions.width);
 
       let height = dimensions.height.saturating_sub(1).max(1);
 

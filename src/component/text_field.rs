@@ -6,10 +6,10 @@ pub(crate) struct TextFieldComponent<'a> {
   pub(crate) value: &'a str,
 }
 
-impl Component for TextFieldComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for TextFieldComponent<'_> {
+  fn view(&self, width: u16) -> impl Component + '_ {
     if width == 0 {
-      return vec![LineComponent::blank()];
+      return LineComponent::blank();
     }
 
     let label = self.label.clip_end(width - 1);
@@ -19,7 +19,6 @@ impl Component for TextFieldComponent<'_> {
     label
       .append(LineComponent::raw(self.value).clip_start(remaining))
       .append(Span::styled(" ", theme::SELECTION))
-      .render(width)
   }
 }
 
@@ -36,12 +35,12 @@ mod tests {
           label: LineComponent::styled(label, theme::MUTED),
           value: ""
         }
-        .render(width),
+        .lines(width),
         LineComponent::from([
           Span::styled(expected, theme::MUTED),
           Span::styled(" ", theme::SELECTION),
         ])
-        .render(width),
+        .lines(width),
       );
     }
 
@@ -63,13 +62,13 @@ mod tests {
           label: LineComponent::styled("foo: ", theme::MUTED),
           value
         }
-        .render(width),
+        .lines(width),
         LineComponent::from([
           Span::styled(label, theme::MUTED),
           Span::raw(expected),
           Span::styled(" ", theme::SELECTION),
         ])
-        .render(width),
+        .lines(width),
       );
     }
 
@@ -96,7 +95,7 @@ mod tests {
           .append(Span::styled(": ", theme::MUTED)),
         value: "foobar"
       }
-      .render(9),
+      .lines(9),
       [LineComponent::from([
         Span::styled("foo", theme::ACCENT),
         Span::styled(": ", theme::MUTED),

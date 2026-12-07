@@ -5,27 +5,28 @@ pub(crate) struct MarkdownComponent<'a> {
   pub(crate) text: &'a str,
 }
 
-impl Component for MarkdownComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for MarkdownComponent<'_> {
+  fn view(&self, width: u16) -> impl Component + '_ {
     let text = tui_markdown::from_str_with_options(
       self.text,
       &tui_markdown::Options::new(MarkdownStyleSheet).table_width(width),
     );
 
-    text
-      .lines
-      .into_iter()
-      .flat_map(|line| {
-        let style = text.style.patch(line.style);
+    LinesComponent {
+      lines: text
+        .lines
+        .into_iter()
+        .map(|line| {
+          let style = text.style.patch(line.style);
 
-        line
-          .spans
-          .into_iter()
-          .map(|span| Span::styled(span.content, style.patch(span.style)))
-          .collect::<LineComponent>()
-          .render(width)
-      })
-      .collect()
+          line
+            .spans
+            .into_iter()
+            .map(|span| Span::styled(span.content, style.patch(span.style)))
+            .collect()
+        })
+        .collect(),
+    }
   }
 }
 
@@ -56,7 +57,7 @@ mod tests {
       MarkdownComponent {
         text: "**foo\x1b[2J**"
       }
-      .render(80),
+      .lines(80),
       [LineComponent::from([Span::styled(
         r"foo\u{1b}[2J",
         Style::new().bold(),
@@ -70,7 +71,7 @@ mod tests {
     fn case(text: &str, expected: &[&str]) {
       assert_eq!(
         MarkdownComponent { text }
-          .render(80)
+          .lines(80)
           .into_iter()
           .map(|line| Vec::<Span>::from(line)
             .into_iter()
@@ -93,7 +94,7 @@ mod tests {
       MarkdownComponent {
         text: "# *foo*\n\n**bar** ~~baz~~ `qux`"
       }
-      .render(80),
+      .lines(80),
       [
         LineComponent::from([Span::styled(
           "foo",
@@ -117,7 +118,7 @@ mod tests {
     fn case(text: &str, width: u16, expected: &[&str]) {
       assert_eq!(
         MarkdownComponent { text }
-          .render(width)
+          .lines(width)
           .into_iter()
           .map(|line| Vec::<Span>::from(line)
             .into_iter()
@@ -175,7 +176,7 @@ mod tests {
   #[test]
   fn wraps_styled_text() {
     assert_eq!(
-      MarkdownComponent { text: "**foobar**" }.render(3),
+      MarkdownComponent { text: "**foobar**" }.lines(3),
       ["foo", "bar"].map(|text| LineComponent::from([Span::styled(
         text,
         Style::new().bold(),

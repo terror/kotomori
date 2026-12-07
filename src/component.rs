@@ -46,13 +46,43 @@ pub(crate) trait Component: Debug {
     }
   }
 
-  fn render(&self, width: u16) -> Vec<LineComponent>;
+  fn height(&self, width: u16) -> u16;
+
+  fn lines(&self, width: u16) -> Vec<LineComponent> {
+    let area = Rect::new(0, 0, width, self.height(width));
+
+    let mut buffer = Buffer::empty(area);
+
+    self.render(area, &mut buffer);
+
+    LineComponent::rows(&buffer)
+  }
+
+  fn render(&self, area: Rect, buffer: &mut Buffer);
+}
+
+pub(crate) trait View: Debug {
+  fn view(&self, width: u16) -> impl Component + '_;
 }
 
 impl<C: Component> Component for Option<C> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
-    self
-      .as_ref()
-      .map_or_else(Vec::new, |component| component.render(width))
+  fn height(&self, width: u16) -> u16 {
+    self.as_ref().map_or(0, |component| component.height(width))
+  }
+
+  fn render(&self, area: Rect, buffer: &mut Buffer) {
+    if let Some(component) = self {
+      component.render(area, buffer);
+    }
+  }
+}
+
+impl<T: View> Component for T {
+  fn height(&self, width: u16) -> u16 {
+    self.view(width).height(width)
+  }
+
+  fn render(&self, area: Rect, buffer: &mut Buffer) {
+    self.view(area.width).render(area, buffer);
   }
 }

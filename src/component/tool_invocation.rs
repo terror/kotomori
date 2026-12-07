@@ -10,8 +10,8 @@ impl ToolInvocationComponent<'_> {
   const OUTPUT_LIMIT: usize = 3;
 }
 
-impl Component for ToolInvocationComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for ToolInvocationComponent<'_> {
+  fn view(&self, width: u16) -> impl Component + '_ {
     let (symbol, symbol_style, tense) = match self.result {
       Some(result) if result.outcome == ToolOutcome::Failure => {
         ("●", theme::DANGER, ToolActionTense::Failed)
@@ -72,7 +72,6 @@ impl Component for ToolInvocationComponent<'_> {
 
         LinesComponent { lines }.gutter(gutter)
       }))
-      .render(width)
   }
 }
 
@@ -104,7 +103,7 @@ mod tests {
           invocation,
           result: Some(&result)
         }
-        .render(9),
+        .lines(9),
         once(LineComponent::from([
           Span::styled("●", theme::SUCCESS),
           Span::raw(" Ran bar"),
@@ -172,7 +171,7 @@ mod tests {
         invocation,
         result: Some(&result)
       }
-      .render(10),
+      .lines(10),
       [
         LineComponent::from([
           Span::styled("●", theme::SUCCESS),

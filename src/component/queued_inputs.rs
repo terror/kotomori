@@ -5,8 +5,8 @@ pub(crate) struct QueuedInputsComponent<'a> {
   pub(crate) inputs: &'a VecDeque<String>,
 }
 
-impl Component for QueuedInputsComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for QueuedInputsComponent<'_> {
+  fn view(&self, _: u16) -> impl Component + '_ {
     StackComponent::default()
       .gap(1)
       .extend(self.inputs.iter().map(|input| {
@@ -17,6 +17,5 @@ impl Component for QueuedInputsComponent<'_> {
               .gutter(Span::styled("│ ", theme::ACCENT)),
           )
       }))
-      .render(width)
   }
 }

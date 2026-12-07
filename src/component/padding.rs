@@ -57,7 +57,7 @@ mod tests {
       .push(LineComponent::raw("baz"));
 
     assert_eq!(
-      PaddingComponent { padding: 2 }.layout(9, |width| stack.render(width)),
+      PaddingComponent { padding: 2 }.layout(9, |width| stack.lines(width)),
       [
         LineComponent::from([
           Span::raw("  "),
@@ -86,7 +86,7 @@ mod tests {
     fn case(width: u16, expected: &[&str]) {
       assert_eq!(
         PaddingComponent { padding: 2 }
-          .layout(width, |width| LineComponent::raw("foo").render(width))
+          .layout(width, |width| LineComponent::raw("foo").lines(width))
           .into_iter()
           .map(|line| line.to_string())
           .collect::<Vec<_>>(),

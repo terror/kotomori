@@ -5,8 +5,8 @@ pub(crate) struct ComposerComponent<'a> {
   pub(crate) composer: &'a Composer,
 }
 
-impl Component for ComposerComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for ComposerComponent<'_> {
+  fn view(&self, _: u16) -> impl Component + '_ {
     let cursor = self.composer.cursor();
 
     let input = LinesComponent {
@@ -60,6 +60,5 @@ impl Component for ComposerComponent<'_> {
           })
           .collect(),
       })
-      .render(width)
   }
 }

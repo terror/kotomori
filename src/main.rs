@@ -57,7 +57,11 @@ use {
   process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop},
   provider::Provider,
   provider_sink::ProviderSink,
-  ratatui_core::style::{Color, Modifier, Style},
+  ratatui_core::{
+    buffer::Buffer,
+    layout::Rect,
+    style::{Color, Modifier, Style},
+  },
   ratatui_textarea::{CursorMove, DataCursor, Input, Key, TextArea},
   reasoning_ext::ReasoningExt,
   render_plan::RenderPlan,

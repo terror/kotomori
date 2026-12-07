@@ -104,6 +104,44 @@ impl LineComponent {
     Self::from(Span::raw(text))
   }
 
+  pub(crate) fn rows(buffer: &Buffer) -> Vec<Self> {
+    let area = buffer.area;
+
+    (area.top()..area.bottom())
+      .map(|y| {
+        let mut line = Self::blank();
+
+        let mut x = area.left();
+
+        while x < area.right() {
+          let cell = &buffer[(x, y)];
+
+          let style = Style::new().add_modifier(cell.modifier);
+
+          let style = if cell.fg == Color::Reset {
+            style
+          } else {
+            style.fg(cell.fg)
+          };
+
+          let style = if cell.bg == Color::Reset {
+            style
+          } else {
+            style.bg(cell.bg)
+          };
+
+          line.push(Span::styled(cell.symbol(), style));
+
+          x = x.saturating_add(
+            u16::try_from(cell.symbol().width()).unwrap_or(1).max(1),
+          );
+        }
+
+        line.trim_end()
+      })
+      .collect()
+  }
+
   fn slice(&self, range: Range<usize>) -> Self {
     if range.is_empty() {
       return Self::blank();
@@ -145,13 +183,60 @@ impl LineComponent {
     }
   }
 
+  fn trim_end(mut self) -> Self {
+    while let Some(last) = self.spans.last_mut() {
+      if last.style != Style::new() {
+        break;
+      }
+
+      let len = last.text.trim_end_matches(' ').len();
+
+      if len > 0 {
+        last.text.truncate(len);
+        break;
+      }
+
+      self.spans.pop();
+    }
+
+    self
+  }
+
   pub(crate) fn width(&self) -> usize {
     Self::graphemes(&self.text()).map(|(_, width)| width).sum()
+  }
+
+  fn write(&self, x: u16, y: u16, width: u16, buffer: &mut Buffer) {
+    let right = x.saturating_add(width);
+
+    self.spans.iter().fold(x, |x, span| {
+      buffer
+        .set_stringn(
+          x,
+          y,
+          &span.text,
+          usize::from(right.saturating_sub(x)),
+          span.style,
+        )
+        .0
+    });
   }
 }
 
 impl Component for LineComponent {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+  fn height(&self, width: u16) -> u16 {
+    u16::try_from(self.wrap(width).len()).unwrap_or(u16::MAX)
+  }
+
+  fn render(&self, area: Rect, buffer: &mut Buffer) {
+    for (y, line) in (area.top()..area.bottom()).zip(self.wrap(area.width)) {
+      line.write(area.x, y, area.width, buffer);
+    }
+  }
+}
+
+impl LineComponent {
+  pub(crate) fn wrap(&self, width: u16) -> Vec<LineComponent> {
     if width == 0 || self.is_blank() {
       return vec![Self::blank()];
     }
@@ -349,7 +434,7 @@ mod tests {
   #[test]
   fn rendering_accounts_for_escaped_control_characters() {
     assert_eq!(
-      LineComponent::raw("a\rb").render(3),
+      LineComponent::raw("a\rb").wrap(3),
       [LineComponent::raw(r"a\r"), LineComponent::raw("b")],
     );
   }
@@ -359,7 +444,7 @@ mod tests {
     #[track_caller]
     fn case(text: &str, width: u16, expected: &[&str]) {
       assert_eq!(
-        LineComponent::raw(text).render(width),
+        LineComponent::raw(text).wrap(width),
         expected
           .iter()
           .copied()
@@ -383,7 +468,7 @@ mod tests {
     assert_eq!(
       LineComponent::styled("foo", theme::ACCENT)
         .append(emoji.clone())
-        .render(3),
+        .wrap(3),
       [LineComponent::styled("foo", theme::ACCENT), emoji],
     );
   }
@@ -391,7 +476,7 @@ mod tests {
   #[test]
   fn rendering_keeps_zero_width_combining_marks_with_line() {
     assert_eq!(
-      LineComponent::raw("e\u{0301}x").render(1),
+      LineComponent::raw("e\u{0301}x").wrap(1),
       [LineComponent::raw("e\u{0301}"), LineComponent::raw("x")],
     );
   }
@@ -405,7 +490,7 @@ mod tests {
     ]);
 
     let rendered_text = line
-      .render(2)
+      .wrap(2)
       .into_iter()
       .flat_map(Vec::<Span>::from)
       .map(|span| span.text)
@@ -421,7 +506,7 @@ mod tests {
         Span::styled("foo", theme::ACCENT),
         Span::styled("bar", theme::MUTED),
       ])
-      .render(6),
+      .wrap(6),
       [LineComponent::from([
         Span::styled("foo", theme::ACCENT),
         Span::styled("bar", theme::MUTED),
@@ -436,7 +521,7 @@ mod tests {
         Span::styled("foo", theme::ACCENT),
         Span::styled("bar", theme::MUTED),
       ])
-      .render(4),
+      .wrap(4),
       [
         LineComponent::from([
           Span::styled("foo", theme::ACCENT),
@@ -449,7 +534,7 @@ mod tests {
 
   #[test]
   fn renders_blank_line() {
-    assert_eq!(LineComponent::blank().render(3), [LineComponent::blank()]);
+    assert_eq!(LineComponent::blank().wrap(3), [LineComponent::blank()]);
   }
 
   #[test]
@@ -457,7 +542,7 @@ mod tests {
     #[track_caller]
     fn case(width: u16, expected: &[&str]) {
       assert_eq!(
-        LineComponent::raw("foo").render(width),
+        LineComponent::raw("foo").wrap(width),
         expected
           .iter()
           .copied()
@@ -476,7 +561,7 @@ mod tests {
   #[test]
   fn renders_styled_text_at_width() {
     assert_eq!(
-      LineComponent::from([Span::styled("foobar", theme::ACCENT)]).render(3),
+      LineComponent::from([Span::styled("foobar", theme::ACCENT)]).wrap(3),
       [
         LineComponent::from([Span::styled("foo", theme::ACCENT)]),
         LineComponent::from([Span::styled("bar", theme::ACCENT)]),

@@ -159,13 +159,12 @@ impl<'a> TranscriptComponent<'a> {
   }
 }
 
-impl Component for TranscriptComponent<'_> {
-  fn render(&self, width: u16) -> Vec<LineComponent> {
+impl View for TranscriptComponent<'_> {
+  fn view(&self, _: u16) -> impl Component + '_ {
     StackComponent::default()
       .gap(1)
       .extend(self.groups().into_iter().map(|group| group.component))
       .push(self.activity())
-      .render(width)
   }
 }
 
@@ -188,7 +187,7 @@ mod tests {
         run: Some(&run),
         state: &transcript
       }
-      .render(80),
+      .lines(80),
       [
         LineComponent::from([
           Span::styled("│ ", theme::ACCENT),
@@ -224,7 +223,7 @@ mod tests {
           run: Some(&run),
           state: &Transcript::default()
         }
-        .render(80),
+        .lines(80),
         [
           LineComponent::from([Span::styled("Thinking...", theme::MUTED,)]),
           LineComponent::blank(),
@@ -257,7 +256,7 @@ mod tests {
           run: Some(&run),
           state: &Transcript::default()
         }
-        .render(80),
+        .lines(80),
         expected,
       );
 
@@ -273,7 +272,7 @@ mod tests {
             run: None,
             state: &Transcript::new(vec![entry])
           }
-          .render(80),
+          .lines(80),
           expected,
         );
       }
@@ -296,7 +295,7 @@ mod tests {
         run: None,
         state: &transcript
       }
-      .render(80),
+      .lines(80),
       [
         LineComponent::blank(),
         LineComponent::raw("foo"),
@@ -348,7 +347,7 @@ mod tests {
         run: None,
         state: &transcript
       }
-      .render(80),
+      .lines(80),
       [
         LineComponent::from([
           Span::styled("│ ", theme::ACCENT),
@@ -413,7 +412,7 @@ mod tests {
         run: None,
         state: &transcript
       }
-      .render(80),
+      .lines(80),
       [
         LineComponent::from([
           Span::styled("●", theme::ACCENT),
@@ -452,7 +451,7 @@ mod tests {
         run: None,
         state: &transcript
       }
-      .render(80),
+      .lines(80),
       [LineComponent::raw("foo {\"bar\":\"baz\"}")]
     );
   }
