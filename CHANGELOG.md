@@ -1,3 +1,43 @@
+## [0.4.2](https://github.com/terror/kotomori/releases/tag/0.4.2) - 2026-12-06
+
+### Added
+
+- Allow command tool calls to set a timeout ([#407](https://github.com/terror/kotomori/pull/407) by [terror](https://github.com/terror))
+
+### Fixed
+
+- Show device code sign-in prompts in transcript ([#424](https://github.com/terror/kotomori/pull/424) by [terror](https://github.com/terror))
+- Stop redrawing while idle ([#413](https://github.com/terror/kotomori/pull/413) by [terror](https://github.com/terror))
+- Skip /fork without messages ([#412](https://github.com/terror/kotomori/pull/412) by [terror](https://github.com/terror))
+- Advance queued inputs after Ctrl-C interrupt ([#411](https://github.com/terror/kotomori/pull/411) by [terror](https://github.com/terror))
+- Start new session on /clear ([#410](https://github.com/terror/kotomori/pull/410) by [terror](https://github.com/terror))
+- Send path prompts to agent and keep unrecognized commands ([#409](https://github.com/terror/kotomori/pull/409) by [terror](https://github.com/terror))
+- Quit session on terminal read error ([#408](https://github.com/terror/kotomori/pull/408) by [terror](https://github.com/terror))
+- Return tool decode errors to the model ([#405](https://github.com/terror/kotomori/pull/405) by [terror](https://github.com/terror))
+
+### Misc
+
+- Fix `map_unwrap_or` lint ([#406](https://github.com/terror/kotomori/pull/406) by [terror](https://github.com/terror))
+- Inline `Message::agent helper` ([#364](https://github.com/terror/kotomori/pull/364) by [terror](https://github.com/terror))
+- Consolidate agent protocol tests ([#357](https://github.com/terror/kotomori/pull/357) by [terror](https://github.com/terror))
+- Flatten integration test directory ([#363](https://github.com/terror/kotomori/pull/363) by [terror](https://github.com/terror))
+- Consolidate `DurationExt` unit tests ([#360](https://github.com/terror/kotomori/pull/360) by [terror](https://github.com/terror))
+- Consolidate `Frame` unit tests ([#361](https://github.com/terror/kotomori/pull/361) by [terror](https://github.com/terror))
+- Consolidate `StrExt` unit tests ([#362](https://github.com/terror/kotomori/pull/362) by [terror](https://github.com/terror))
+- Port malformed tool call atomicity test ([#350](https://github.com/terror/kotomori/pull/350) by [terror](https://github.com/terror))
+- Remove trivial adapter tests ([#353](https://github.com/terror/kotomori/pull/353) by [terror](https://github.com/terror))
+- Remove redundant unit tests ([#346](https://github.com/terror/kotomori/pull/346) by [terror](https://github.com/terror))
+- Split integration tests into themed modules ([#345](https://github.com/terror/kotomori/pull/345) by [terror](https://github.com/terror))
+- Fold `ToolOutputComponent` into `ToolInvocationComponent` ([#344](https://github.com/terror/kotomori/pull/344) by [terror](https://github.com/terror))
+- Rename `TranscriptErrorComponent` to `ErrorComponent` ([#343](https://github.com/terror/kotomori/pull/343) by [terror](https://github.com/terror))
+- Rename `TranscriptToolInvocationComponent` to `ToolInvocationComponent` ([#342](https://github.com/terror/kotomori/pull/342) by [terror](https://github.com/terror))
+- Rename `OutputPreviewComponent` to `ToolOutputComponent` ([#341](https://github.com/terror/kotomori/pull/341) by [terror](https://github.com/terror))
+- Simplify composer rendering ([#340](https://github.com/terror/kotomori/pull/340) by [terror](https://github.com/terror))
+- Extract reusable list selection and viewport behavior ([#339](https://github.com/terror/kotomori/pull/339) by [terror](https://github.com/terror))
+- Add component composition helpers ([#338](https://github.com/terror/kotomori/pull/338) by [terror](https://github.com/terror))
+- Lay out components once at the final content width ([#337](https://github.com/terror/kotomori/pull/337) by [terror](https://github.com/terror))
+- Simplify agent tests ([#336](https://github.com/terror/kotomori/pull/336) by [terror](https://github.com/terror))
+
 ## [0.4.1](https://github.com/terror/kotomori/releases/tag/0.4.1) - 2026-10-14
 
 ### Added
