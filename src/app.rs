@@ -97,7 +97,25 @@ impl App {
 
           match action {
             ResumePickerAction::Cancel => self.set_screen(Screen::Quit)?,
-            ResumePickerAction::Resume(id) => self.resume(id)?,
+            ResumePickerAction::Resume(id) => {
+              let result = self
+                .database
+                .load_session(id, &self.settings)
+                .and_then(|session| {
+                  let agent =
+                    Agent::new(self.event_sender.clone(), &session.settings)?;
+
+                  Ok((agent, session))
+                });
+
+              match result {
+                Ok((agent, session)) => {
+                  self.agent = Some(agent);
+                  self.screen = Screen::Session(Box::new(State::new(session)));
+                }
+                Err(error) => picker.error = Some(format!("{error:#}")),
+              }
+            }
           }
         }
         Event::Error(error) => bail!("failed to read terminal input: {error}"),

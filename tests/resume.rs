@@ -149,6 +149,15 @@ fn resume_lists_sessions_with_invalid_transcripts() -> Result {
     .env("KOTOMORI_HOME", state.path().to_str().unwrap())
     .argument("resume")
     .expect_screen_contains("> Untitled session  mock:local")
+    .key(Key::Enter)
+    .expect_screen_contains(indoc! {
+      "
+      ● Error
+        │ failed to load session `1`: Conversion error from type Text at index: 6,
+        │  invalid type: map, expected a sequence at line 1 column 0: invalid type
+        │ : map, expected a sequence at line 1 column 0
+      "
+    })
     .key(Key::Escape)
     .expect_exit(0)
     .run()?;
