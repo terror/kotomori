@@ -35,6 +35,7 @@ pub(crate) enum Error {
     backtrace: Option<Backtrace>,
     path: PathBuf,
   },
+  #[cfg_attr(not(unix), expect(dead_code))]
   #[snafu(display("failed to set permissions on `{}`", path.display()))]
   DatabasePermissions {
     backtrace: Option<Backtrace>,
