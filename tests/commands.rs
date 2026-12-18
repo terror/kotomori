@@ -1,9 +1,9 @@
 use super::*;
 
 #[test]
-fn command_clear_interrupts_active_agent() -> Result {
+fn command_clear_interrupts_active_agent() {
   #[track_caller]
-  fn case(command: &str, key: Key) -> Result {
+  fn case(command: &str, key: Key) {
     Test::new()
       .model("mock:slow-streaming")
       .submit("foo")
@@ -58,25 +58,26 @@ fn command_clear_interrupts_active_agent() -> Result {
         "
       })
       .quit()
-      .run()
-      .with_context(|| format!("command: {command:?}, submission key: {key:?}"))
+      .run();
   }
 
-  case("/clear", Key::Enter)?;
-  case("/cl", Key::Enter)?;
-  case("/cl", Key::AltEnter)?;
-  case("  /clear  ", Key::Enter)
+  case("/clear", Key::Enter);
+  case("/cl", Key::Enter);
+  case("/cl", Key::AltEnter);
+  case("  /clear  ", Key::Enter);
 }
 
 #[test]
-fn command_clear_preserves_saved_session() -> Result {
+fn command_clear_preserves_saved_session() {
   let state = tempfile::Builder::new()
     .prefix("kotomori-state")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let workspace = tempfile::Builder::new()
     .prefix("kotomori-workspace")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let state = state.path().to_str().unwrap();
 
@@ -90,7 +91,7 @@ fn command_clear_preserves_saved_session() -> Result {
     .submit("bar")
     .expect_screen_contains("queued for mock:local: bar")
     .quit()
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -100,13 +101,13 @@ fn command_clear_preserves_saved_session() -> Result {
     .submit("foo")
     .expect_screen_contains("queued for mock:local: foo")
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn command_clears() -> Result {
+fn command_clears() {
   #[track_caller]
-  fn case(command: &str) -> Result {
+  fn case(command: &str) {
     Test::new()
       .model("mock:local")
       .submit("foo")
@@ -136,17 +137,16 @@ fn command_clears() -> Result {
         "
       })
       .quit()
-      .run()
-      .with_context(|| format!("command: {command:?}"))
+      .run();
   }
 
-  case("/")?;
-  case("/c")?;
-  case("/clear")
+  case("/");
+  case("/c");
+  case("/clear");
 }
 
 #[test]
-fn command_completion_clears() -> Result {
+fn command_completion_clears() {
   Test::new()
     .model("mock:local")
     .submit("foo")
@@ -170,13 +170,13 @@ fn command_completion_clears() -> Result {
     .keys([Key::Up, Key::Tab])
     .key(Key::Enter)
     .expect_screen_excludes("queued for mock:local: foo")
-    .run()
+    .run();
 }
 
 #[test]
-fn command_completion_quits() -> Result {
+fn command_completion_quits() {
   #[track_caller]
-  fn case(keys: &[Key]) -> Result {
+  fn case(keys: &[Key]) {
     Test::new()
       .model("mock:local")
       .type_text("/")
@@ -208,23 +208,24 @@ fn command_completion_quits() -> Result {
       })
       .key(Key::Enter)
       .expect_exit(0)
-      .run()
-      .with_context(|| format!("completion keys: {keys:?}"))
+      .run();
   }
 
-  case(&[Key::Down, Key::Down, Key::Down])?;
-  case(&[Key::Up, Key::Up])
+  case(&[Key::Down, Key::Down, Key::Down]);
+  case(&[Key::Up, Key::Up]);
 }
 
 #[test]
-fn command_fork_persists_independent_sessions() -> Result {
+fn command_fork_persists_independent_sessions() {
   let state = tempfile::Builder::new()
     .prefix("kotomori-state")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let workspace = tempfile::Builder::new()
     .prefix("kotomori-workspace")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let state = state.path().to_str().unwrap();
 
@@ -279,7 +280,7 @@ fn command_fork_persists_independent_sessions() -> Result {
     .submit("baz")
     .expect_screen_contains(forked)
     .quit()
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -290,7 +291,7 @@ fn command_fork_persists_independent_sessions() -> Result {
     .submit("qux")
     .expect_screen_contains("queued for mock:local: qux")
     .quit()
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -299,20 +300,22 @@ fn command_fork_persists_independent_sessions() -> Result {
     .submit("bar")
     .expect_screen_contains(forked)
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn command_quit_interrupts_active_agent_and_saves_partial_output() -> Result {
+fn command_quit_interrupts_active_agent_and_saves_partial_output() {
   #[track_caller]
-  fn case(command: &str, key: Key) -> Result {
+  fn case(command: &str, key: Key) {
     let state = tempfile::Builder::new()
       .prefix("kotomori-state")
-      .tempdir()?;
+      .tempdir()
+      .unwrap();
 
     let workspace = tempfile::Builder::new()
       .prefix("kotomori-workspace")
-      .tempdir()?;
+      .tempdir()
+      .unwrap();
 
     let state = state.path().to_str().unwrap();
 
@@ -340,8 +343,7 @@ fn command_quit_interrupts_active_agent_and_saves_partial_output() -> Result {
       .expect_screen_excludes("queued for mock:slow-streaming: foo")
       .submit("/quit")
       .expect_exit(0)
-      .run()
-      .with_context(|| format!("command: {command:?}, submission key: {key:?}"))?;
+      .run();
 
     Test::new()
       .cwd(workspace.path())
@@ -351,40 +353,41 @@ fn command_quit_interrupts_active_agent_and_saves_partial_output() -> Result {
       .expect_screen_contains("│ foo\n\nqueued")
       .expect_screen_excludes("queued for mock:slow-streaming: foo")
       .quit()
-      .run()
-      .with_context(|| format!("command: {command:?}, submission key: {key:?}"))
+      .run();
   }
 
-  case("/quit", Key::Enter)?;
-  case("/q", Key::Enter)?;
-  case("/q", Key::AltEnter)
+  case("/quit", Key::Enter);
+  case("/q", Key::Enter);
+  case("/q", Key::AltEnter);
 }
 
 #[test]
-fn command_quits() -> Result {
+fn command_quits() {
   #[track_caller]
-  fn case(command: &str) -> Result {
+  fn case(command: &str) {
     Test::new()
       .config("")
       .model("mock:local")
       .submit(command)
       .expect_exit(0)
-      .run()
+      .run();
   }
 
-  case("/q")?;
-  case("/quit")
+  case("/q");
+  case("/quit");
 }
 
 #[test]
-fn command_rename_persists() -> Result {
+fn command_rename_persists() {
   let state = tempfile::Builder::new()
     .prefix("kotomori-state")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let workspace = tempfile::Builder::new()
     .prefix("kotomori-workspace")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let state = state.path().to_str().unwrap();
 
@@ -401,7 +404,7 @@ fn command_rename_persists() -> Result {
     .submit("qux")
     .expect_screen_contains("queued for mock:local: qux")
     .quit()
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -413,7 +416,7 @@ fn command_rename_persists() -> Result {
     .submit("quux")
     .expect_screen_contains("queued for mock:local: quux")
     .quit()
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -421,13 +424,13 @@ fn command_rename_persists() -> Result {
     .argument("resume")
     .expect_screen_contains("> bar baz  mock:local")
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn unknown_command() -> Result {
+fn unknown_command() {
   #[track_caller]
-  fn case(key: Key) -> Result {
+  fn case(key: Key) {
     Test::new()
       .model("mock:local")
       .type_text("/foobar")
@@ -444,10 +447,9 @@ fn unknown_command() -> Result {
         mock · local · \
         "
       })
-      .run()
-      .with_context(|| format!("submission key: {key:?}"))
+      .run();
   }
 
-  case(Key::Enter)?;
-  case(Key::AltEnter)
+  case(Key::Enter);
+  case(Key::AltEnter);
 }

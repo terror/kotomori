@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn prompt_history_edit_detaches_navigation() -> Result {
+fn prompt_history_edit_detaches_navigation() {
   Test::new()
     .model("mock:local")
     .submit("foo")
@@ -37,11 +37,11 @@ fn prompt_history_edit_detaches_navigation() -> Result {
       "
     })
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn prompt_history_is_cleared_by_clear_command() -> Result {
+fn prompt_history_is_cleared_by_clear_command() {
   Test::new()
     .model("mock:local")
     .submit("foo")
@@ -58,18 +58,20 @@ fn prompt_history_is_cleared_by_clear_command() -> Result {
       "
     })
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn prompt_history_loads_session() -> Result {
+fn prompt_history_loads_session() {
   let state = tempfile::Builder::new()
     .prefix("kotomori-state")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let workspace = tempfile::Builder::new()
     .prefix("kotomori-workspace")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let state = state.path().to_str().unwrap();
 
@@ -84,7 +86,7 @@ fn prompt_history_loads_session() -> Result {
     .submit("qux")
     .expect_screen_contains("queued for mock:local: baz qux")
     .quit()
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -110,11 +112,11 @@ fn prompt_history_loads_session() -> Result {
       "
     })
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn prompt_history_navigates_and_restores_draft() -> Result {
+fn prompt_history_navigates_and_restores_draft() {
   Test::new()
     .model("mock:local")
     .submit("foo")
@@ -159,11 +161,11 @@ fn prompt_history_navigates_and_restores_draft() -> Result {
       "
     })
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn prompt_history_preserves_multiline_navigation() -> Result {
+fn prompt_history_preserves_multiline_navigation() {
   Test::new()
     .model("mock:local")
     .submit("foo")
@@ -203,5 +205,5 @@ fn prompt_history_preserves_multiline_navigation() -> Result {
       "
     })
     .quit()
-    .run()
+    .run();
 }

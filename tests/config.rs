@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn config_sets_default_model() -> Result {
+fn config_sets_default_model() {
   Test::new()
     .config(
       r#"
@@ -11,45 +11,45 @@ fn config_sets_default_model() -> Result {
     )
     .submit("foo")
     .expect_screen_contains("queued for mock:bar: foo")
-    .run()
+    .run();
 }
 
 #[test]
-fn dev_mode_controls_time_to_first_draw() -> Result {
+fn dev_mode_controls_time_to_first_draw() {
   Test::new()
     .model("mock:local")
     .wait(SETTLE_INTERVAL)
     .expect_screen_excludes("first draw ")
-    .run()?;
+    .run();
 
   Test::new()
     .env("KOTOMORI_DEV", "1")
     .model("mock:local")
     .wait(SETTLE_INTERVAL)
     .expect_screen_contains("first draw ")
-    .run()
+    .run();
 }
 
 #[test]
-fn directory_is_file() -> Result {
-  let directory = tempfile::tempdir()?;
+fn directory_is_file() {
+  let directory = tempfile::tempdir().unwrap();
 
   let path = directory.path().join("foo");
 
-  fs::write(&path, "bar")?;
+  fs::write(&path, "bar").unwrap();
 
   Test::new()
     .arguments(["--directory", path.to_str().unwrap()])
     .stderr(&format!(
       "error: `{}` is not a directory\n",
-      path.canonicalize()?.display()
+      path.canonicalize().unwrap().display()
     ))
-    .status(1)
+    .status(1);
 }
 
 #[test]
-fn directory_is_missing() -> Result {
-  let directory = tempfile::tempdir()?;
+fn directory_is_missing() {
+  let directory = tempfile::tempdir().unwrap();
 
   let path = directory.path().join("foo");
 
@@ -60,22 +60,22 @@ fn directory_is_missing() -> Result {
       path.display(),
       io::Error::from_raw_os_error(2),
     ))
-    .status(1)
+    .status(1);
 }
 
 #[test]
-fn initial_prompt_submits() -> Result {
+fn initial_prompt_submits() {
   Test::new()
     .model("mock:local")
     .arguments(["--prompt", "foo"])
     .key(Key::Enter)
     .expect_screen_contains("queued for mock:local: foo")
-    .run()
+    .run();
 }
 
 #[test]
-fn missing_config_defaults() -> Result {
-  let directory = tempfile::tempdir()?;
+fn missing_config_defaults() {
+  let directory = tempfile::tempdir().unwrap();
 
   let path = directory.path().join("foo");
 
@@ -84,21 +84,20 @@ fn missing_config_defaults() -> Result {
     .submit("foo")
     .expect_screen_contains("queued for mock:local: foo")
     .quit()
-    .run()?;
+    .run();
 
   assert!(path.is_file());
 
   assert_eq!(
-    confy::load_path::<BTreeMap<String, String>>(&path)?,
+    confy::load_path::<BTreeMap<String, String>>(&path).unwrap(),
     BTreeMap::new(),
   );
-
-  Ok(())
 }
 
 #[test]
-fn model_argument_errors() -> Result {
-  fn case(model: &str, error: &str) -> Result {
+fn model_argument_errors() {
+  #[track_caller]
+  fn case(model: &str, error: &str) {
     Test::new()
       .model(model)
       .stderr(&format!(
@@ -112,18 +111,18 @@ fn model_argument_errors() -> Result {
         model = model,
         error = error,
       ))
-      .status(2)
-      .with_context(|| format!("model: {model:?}"))
+      .status(2);
   }
 
-  case("foo: ", "model name cannot be empty")?;
-  case(":foo", "model provider cannot be empty")?;
-  case("foo", "model must be PROVIDER:MODEL")
+  case("foo: ", "model name cannot be empty");
+  case(":foo", "model provider cannot be empty");
+  case("foo", "model must be PROVIDER:MODEL");
 }
 
 #[test]
-fn model_argument_parses() -> Result {
-  fn case(model: &str, expected: &str) -> Result {
+fn model_argument_parses() {
+  #[track_caller]
+  fn case(model: &str, expected: &str) {
     Test::new()
       .model(model)
       .submit("foo")
@@ -142,30 +141,32 @@ fn model_argument_parses() -> Result {
         },
         model = expected,
       ))
-      .run()
-      .with_context(|| format!("model: {model:?}"))
+      .run();
   }
 
-  case("mock:bar", "bar")?;
-  case("mock:bar:baz", "bar:baz")?;
-  case("mock: bar ", "bar")
+  case("mock:bar", "bar");
+  case("mock:bar:baz", "bar:baz");
+  case("mock: bar ", "bar");
 }
 
 #[test]
-fn unknown_provider() -> Result {
+fn unknown_provider() {
   Test::new()
     .model("foo:bar")
     .stderr("error: no registered provider is named `foo`\n")
-    .status(1)
+    .status(1);
 }
 
 #[test]
-fn unsupported_database_schema() -> Result {
-  let directory = tempfile::tempdir()?;
+fn unsupported_database_schema() {
+  let directory = tempfile::tempdir().unwrap();
 
   let path = directory.path().join("kotomori.db");
 
-  Connection::open(&path)?.execute_batch("PRAGMA user_version = 2")?;
+  Connection::open(&path)
+    .unwrap()
+    .execute_batch("PRAGMA user_version = 2")
+    .unwrap();
 
   Test::new()
     .env("KOTOMORI_HOME", directory.path().to_str().unwrap())
@@ -180,5 +181,5 @@ fn unsupported_database_schema() -> Result {
       },
       path = path.display(),
     ))
-    .status(1)
+    .status(1);
 }

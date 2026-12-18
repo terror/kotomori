@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn ctrl_t_toggles_reasoning() -> Result {
+fn ctrl_t_toggles_reasoning() {
   let collapsed = indoc! {
     "
 
@@ -45,13 +45,13 @@ fn ctrl_t_toggles_reasoning() -> Result {
     })
     .key(Key::CtrlT)
     .expect_screen_contains(collapsed)
-    .run()
+    .run();
 }
 
 #[test]
-fn empty_reasoning_is_hidden() -> Result {
+fn empty_reasoning_is_hidden() {
   #[track_caller]
-  fn case(model: &str, expanded: bool) -> Result {
+  fn case(model: &str, expanded: bool) {
     let test = Test::new().model(&format!("mock:{model}"));
 
     let test = if expanded { test.key(Key::CtrlT) } else { test };
@@ -73,20 +73,17 @@ fn empty_reasoning_is_hidden() -> Result {
         },
         model = model,
       ))
-      .run()
-      .with_context(|| format!("model: {model:?}, expanded: {expanded}"))
+      .run();
   }
 
   for model in ["empty-reasoning", "encrypted-reasoning"] {
-    case(model, false)?;
-    case(model, true)?;
+    case(model, false);
+    case(model, true);
   }
-
-  Ok(())
 }
 
 #[test]
-fn reasoning_survives_interruption() -> Result {
+fn reasoning_survives_interruption() {
   Test::new()
     .model("mock:unfinished-reasoning")
     .submit("foo")
@@ -184,5 +181,5 @@ fn reasoning_survives_interruption() -> Result {
       "
     })
     .quit()
-    .run()
+    .run();
 }

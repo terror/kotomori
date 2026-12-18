@@ -1,18 +1,21 @@
 use super::*;
 
 #[test]
-fn resume_filters_and_loads_session() -> Result {
+fn resume_filters_and_loads_session() {
   let state = tempfile::Builder::new()
     .prefix("kotomori-state")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let workspace = tempfile::Builder::new()
     .prefix("kotomori-workspace")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let other_workspace = tempfile::Builder::new()
     .prefix("kotomori-workspace")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let state = state.path().to_str().unwrap();
 
@@ -23,7 +26,7 @@ fn resume_filters_and_loads_session() -> Result {
     .submit("qux")
     .expect_screen_contains("queued for mock:local: qux")
     .wait(SETTLE_INTERVAL)
-    .run()?;
+    .run();
 
   Test::new()
     .env("KOTOMORI_HOME", state)
@@ -32,7 +35,7 @@ fn resume_filters_and_loads_session() -> Result {
     .submit("bar")
     .expect_screen_contains("queued for mock:local: bar")
     .wait(SETTLE_INTERVAL)
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -42,7 +45,7 @@ fn resume_filters_and_loads_session() -> Result {
     .submit("foo")
     .expect_screen_contains("queued for mock:local: foo")
     .wait(SETTLE_INTERVAL)
-    .run()?;
+    .run();
 
   Test::new()
     .env("KOTOMORI_HOME", state)
@@ -58,7 +61,7 @@ fn resume_filters_and_loads_session() -> Result {
     .submit("baz")
     .expect_screen_contains("queued for mock:local: baz")
     .wait(SETTLE_INTERVAL)
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -66,18 +69,20 @@ fn resume_filters_and_loads_session() -> Result {
     .arguments(["resume", "--last"])
     .submit("latest")
     .expect_screen_contains("queued for mock:local: latest")
-    .run()
+    .run();
 }
 
 #[test]
-fn resume_interrupts_pending_tool_calls() -> Result {
+fn resume_interrupts_pending_tool_calls() {
   let state = tempfile::Builder::new()
     .prefix("kotomori-state")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let workspace = tempfile::Builder::new()
     .prefix("kotomori-workspace")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let state = state.path().to_str().unwrap();
 
@@ -87,7 +92,7 @@ fn resume_interrupts_pending_tool_calls() -> Result {
     .model("mock:approval-required-command")
     .submit("foo")
     .expect_screen_contains("Approve echo bar?")
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -124,14 +129,14 @@ fn resume_interrupts_pending_tool_calls() -> Result {
       "
     })
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn resume_lists_sessions_with_invalid_transcripts() -> Result {
-  let directory = tempfile::tempdir()?;
+fn resume_lists_sessions_with_invalid_transcripts() {
+  let directory = tempfile::tempdir().unwrap();
 
-  let state = tempfile::tempdir()?;
+  let state = tempfile::tempdir().unwrap();
 
   Test::new()
     .cwd(directory.path())
@@ -139,10 +144,12 @@ fn resume_lists_sessions_with_invalid_transcripts() -> Result {
     .submit("foo")
     .expect_screen_contains("queued for mock:local: foo")
     .quit()
-    .run()?;
+    .run();
 
-  Connection::open(state.path().join("kotomori.db"))?
-    .execute("UPDATE sessions SET entries = '{}', title = NULL", [])?;
+  Connection::open(state.path().join("kotomori.db"))
+    .unwrap()
+    .execute("UPDATE sessions SET entries = '{}', title = NULL", [])
+    .unwrap();
 
   Test::new()
     .cwd(directory.path())
@@ -151,7 +158,7 @@ fn resume_lists_sessions_with_invalid_transcripts() -> Result {
     .expect_screen_contains("> Untitled session  mock:local")
     .key(Key::Escape)
     .expect_exit(0)
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(directory.path())
@@ -166,18 +173,20 @@ fn resume_lists_sessions_with_invalid_transcripts() -> Result {
       - invalid type: map, expected a sequence at line 1 column 0
       "
     })
-    .status(1)
+    .status(1);
 }
 
 #[test]
-fn resume_loads_sessions_with_tools_and_interruptions() -> Result {
+fn resume_loads_sessions_with_tools_and_interruptions() {
   let state = tempfile::Builder::new()
     .prefix("kotomori-state")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let workspace = tempfile::Builder::new()
     .prefix("kotomori-workspace")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let state = state.path().to_str().unwrap();
 
@@ -191,7 +200,7 @@ fn resume_loads_sessions_with_tools_and_interruptions() -> Result {
     .expect_screen_contains("Ran echo bar")
     .expect_screen_contains("done")
     .wait(SETTLE_INTERVAL)
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -204,7 +213,7 @@ fn resume_loads_sessions_with_tools_and_interruptions() -> Result {
     .expect_screen_contains("permission denied")
     .expect_screen_contains("done")
     .wait(SETTLE_INTERVAL)
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -214,7 +223,7 @@ fn resume_loads_sessions_with_tools_and_interruptions() -> Result {
     .expect_screen_contains("queued")
     .key(Key::CtrlC)
     .expect_screen_contains("Conversation interrupted")
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -223,7 +232,7 @@ fn resume_loads_sessions_with_tools_and_interruptions() -> Result {
     .submit("approved tool result")
     .expect_screen_contains("Ran echo bar")
     .expect_screen_contains("done")
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -233,7 +242,7 @@ fn resume_loads_sessions_with_tools_and_interruptions() -> Result {
     .expect_screen_contains("Failed running echo bar")
     .expect_screen_contains("permission denied")
     .expect_screen_contains("done")
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -242,18 +251,20 @@ fn resume_loads_sessions_with_tools_and_interruptions() -> Result {
     .submit("interrupted response")
     .expect_screen_contains("queued")
     .expect_screen_contains("Conversation interrupted")
-    .run()
+    .run();
 }
 
 #[test]
-fn resume_picker_cancels_with_escape_and_ctrl_c() -> Result {
+fn resume_picker_cancels_with_escape_and_ctrl_c() {
   let state = tempfile::Builder::new()
     .prefix("kotomori-state")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let workspace = tempfile::Builder::new()
     .prefix("kotomori-workspace")
-    .tempdir()?;
+    .tempdir()
+    .unwrap();
 
   let state = state.path().to_str().unwrap();
 
@@ -264,7 +275,7 @@ fn resume_picker_cancels_with_escape_and_ctrl_c() -> Result {
     .submit("foo")
     .expect_screen_contains("queued for mock:local: foo")
     .wait(SETTLE_INTERVAL)
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -272,7 +283,7 @@ fn resume_picker_cancels_with_escape_and_ctrl_c() -> Result {
     .argument("resume")
     .key(Key::Escape)
     .expect_exit(0)
-    .run()?;
+    .run();
 
   Test::new()
     .cwd(workspace.path())
@@ -280,27 +291,24 @@ fn resume_picker_cancels_with_escape_and_ctrl_c() -> Result {
     .argument("resume")
     .key(Key::CtrlC)
     .expect_exit(0)
-    .run()
+    .run();
 }
 
 #[test]
-fn resume_with_no_sessions_exits_successfully() -> Result {
-  let directory = tempfile::tempdir()?;
+fn resume_with_no_sessions_exits_successfully() {
+  let directory = tempfile::tempdir().unwrap();
 
   Test::new()
     .env("KOTOMORI_HOME", directory.path().to_str().unwrap())
     .argument("resume")
     .stdout("No saved sessions.\n")
-    .success()?;
+    .success();
 
   assert_eq!(
-    Connection::open(directory.path().join("kotomori.db"))?.query_row(
-      "PRAGMA user_version",
-      [],
-      |row| row.get::<_, i64>(0)
-    )?,
+    Connection::open(directory.path().join("kotomori.db"))
+      .unwrap()
+      .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
+      .unwrap(),
     1,
   );
-
-  Ok(())
 }

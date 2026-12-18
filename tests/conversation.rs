@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn ctrl_c_quits_gracefully() -> Result {
+fn ctrl_c_quits_gracefully() {
   Test::new()
     .expect_screen_contains(indoc! {
       "
@@ -15,11 +15,11 @@ fn ctrl_c_quits_gracefully() -> Result {
     })
     .key(Key::CtrlC)
     .expect_exit(0)
-    .run()
+    .run();
 }
 
 #[test]
-fn immediate_submit_interrupts_active_agent_and_starts_new_run() -> Result {
+fn immediate_submit_interrupts_active_agent_and_starts_new_run() {
   let queued = indoc! {
     "
 
@@ -72,13 +72,13 @@ fn immediate_submit_interrupts_active_agent_and_starts_new_run() -> Result {
       mock · slow-streaming · \
       "
     })
-    .run()
+    .run();
 }
 
 #[test]
-fn interrupt_active_agent() -> Result {
+fn interrupt_active_agent() {
   #[track_caller]
-  fn case(key: Key) -> Result {
+  fn case(key: Key) {
     let test = Test::new()
       .model("mock:slow-streaming")
       .submit("foo")
@@ -103,21 +103,17 @@ fn interrupt_active_agent() -> Result {
       test
     };
 
-    test
-      .key(Key::CtrlC)
-      .expect_exit(0)
-      .run()
-      .with_context(|| format!("interruption key: {key:?}"))
+    test.key(Key::CtrlC).expect_exit(0).run();
   }
 
-  case(Key::CtrlC)?;
-  case(Key::Escape)
+  case(Key::CtrlC);
+  case(Key::Escape);
 }
 
 #[test]
-fn interrupt_advances_to_next_queued_submission() -> Result {
+fn interrupt_advances_to_next_queued_submission() {
   #[track_caller]
-  fn case(key: Key) -> Result {
+  fn case(key: Key) {
     Test::new()
       .model("mock:slow-streaming")
       .submit("foo")
@@ -150,36 +146,35 @@ fn interrupt_advances_to_next_queued_submission() -> Result {
         "
       })
       .expect_screen_excludes("queued for mock:slow-streaming: foo")
-      .run()
-      .with_context(|| format!("interruption key: {key:?}"))
+      .run();
   }
 
-  case(Key::CtrlC)?;
-  case(Key::Escape)
+  case(Key::CtrlC);
+  case(Key::Escape);
 }
 
 #[test]
-fn markdown_response() -> Result {
+fn markdown_response() {
   Test::new()
     .model("mock:slow-streaming")
     .submit("**foo**")
     .expect_screen_contains("│ **foo**")
     .expect_screen_contains("queued for mock:slow-streaming: foo")
-    .run()
+    .run();
 }
 
 #[test]
-fn prompt_round_trip() -> Result {
+fn prompt_round_trip() {
   Test::new()
     .model("mock:local")
     .submit("foo")
     .expect_screen_contains("foo")
     .expect_screen_contains("queued for mock:local: foo")
-    .run()
+    .run();
 }
 
 #[test]
-fn provider_error_recovers() -> Result {
+fn provider_error_recovers() {
   Test::new()
     .model("mock:error")
     .submit("foo")
@@ -216,12 +211,12 @@ fn provider_error_recovers() -> Result {
       mock · error · \
       "
     })
-    .run()
+    .run();
 }
 
 #[test]
-fn provider_malformed_tool_arguments_recovers() -> Result {
-  let directory = tempfile::tempdir()?;
+fn provider_malformed_tool_arguments_recovers() {
+  let directory = tempfile::tempdir().unwrap();
 
   Test::new()
     .cwd(directory.path())
@@ -244,15 +239,13 @@ fn provider_malformed_tool_arguments_recovers() -> Result {
       mock · malformed-tool-arguments · \
       "
     })
-    .run()?;
+    .run();
 
-  assert!(directory.path().join("foo").try_exists()?);
-
-  Ok(())
+  assert!(directory.path().join("foo").try_exists().unwrap());
 }
 
 #[test]
-fn provider_unknown_tool_recovers() -> Result {
+fn provider_unknown_tool_recovers() {
   Test::new()
     .model("mock:unknown-tool")
     .submit("foo")
@@ -270,11 +263,11 @@ fn provider_unknown_tool_recovers() -> Result {
       mock · unknown-tool · \
       "
     })
-    .run()
+    .run();
 }
 
 #[test]
-fn queued_submissions_run_in_order() -> Result {
+fn queued_submissions_run_in_order() {
   Test::new()
     .model("mock:slow-streaming")
     .submit("foo")
@@ -335,11 +328,11 @@ fn queued_submissions_run_in_order() -> Result {
       mock · slow-streaming · \
       "
     })
-    .run()
+    .run();
 }
 
 #[test]
-fn second_turn_conversation() -> Result {
+fn second_turn_conversation() {
   Test::new()
     .model("mock:local")
     .submit("foo")
@@ -347,5 +340,5 @@ fn second_turn_conversation() -> Result {
     .wait(SETTLE_INTERVAL)
     .submit("bar")
     .expect_screen_contains("queued for mock:local: bar")
-    .run()
+    .run();
 }
