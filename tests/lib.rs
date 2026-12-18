@@ -31,8 +31,6 @@ mod resize;
 mod resume;
 mod tools;
 
-type Result<T = (), E = Error> = std::result::Result<T, E>;
-
 const EXPECT_TIMEOUT: Duration = Duration::from_secs(5);
 const READ_INTERVAL: Duration = Duration::from_millis(20);
 const SCREEN_COLS: u16 = 80;
@@ -42,6 +40,8 @@ const SETTLE_INTERVAL: Duration = Duration::from_millis(200);
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(3);
 
 static PTY_OPEN_LOCK: Mutex<()> = Mutex::new(());
+
+type Result<T = (), E = Error> = std::result::Result<T, E>;
 
 #[derive(Clone, Copy, Debug)]
 enum Key {
