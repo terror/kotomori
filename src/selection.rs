@@ -24,3 +24,39 @@ impl Selection {
     };
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn selection() {
+    let mut selection = Selection::default();
+
+    assert_eq!(selection.index(0), None);
+
+    selection.select_previous(3);
+    assert_eq!(selection.index(3), Some(2));
+
+    selection.select_next(3);
+    assert_eq!(selection.index(3), Some(0));
+
+    selection.select_next(3);
+    assert_eq!(selection.index(3), Some(1));
+
+    selection.select_previous(3);
+    assert_eq!(selection.index(3), Some(0));
+
+    selection.select_previous(3);
+    assert_eq!(selection.index(1), Some(0));
+
+    selection.clamp(1);
+    assert_eq!(selection.index(3), Some(0));
+
+    selection.select_next(0);
+    assert_eq!(selection.index(3), Some(0));
+
+    selection.select_previous(0);
+    assert_eq!(selection.index(3), Some(0));
+  }
+}
