@@ -10,7 +10,7 @@ use {
   arguments::Arguments,
   camino::{Utf8Component, Utf8Path, Utf8PathBuf},
   changed_range::ChangedRange,
-  clap::{Args, Parser},
+  clap::{Args, Parser, ValueHint},
   clipboard::Clipboard,
   command::Command,
   command_child::CommandChild,
