@@ -59,6 +59,10 @@ impl Composer {
     self.textarea.lines().join("\n")
   }
 
+  pub(crate) fn is_empty(&self) -> bool {
+    self.textarea.is_empty()
+  }
+
   pub(crate) fn lines(&self) -> &[String] {
     self.textarea.lines()
   }

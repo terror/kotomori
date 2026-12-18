@@ -13,11 +13,11 @@ fn approval_prompt_approves_command() {
         ? Approve echo bar?
         y approve · n/Esc deny
 
+        │
+
         mock · approval-required-command · \
         "
       })
-      .type_text("x")
-      .keys([Key::Tab, Key::Up, Key::Down, Key::Enter])
       .type_text(key)
       .expect_screen_contains(indoc! {
         "
@@ -54,8 +54,6 @@ fn approval_prompt_denies_command() {
       .model("mock:approval-required-command")
       .submit("foo")
       .expect_screen_contains("Approve echo bar?")
-      .type_text("x")
-      .keys([Key::Tab, Key::Up, Key::Down, Key::Enter])
       .bytes(key)
       .expect_screen_contains(indoc! {
         "
@@ -96,6 +94,8 @@ fn approval_prompt_escapes_control_characters() {
       ? Approve echo foo\\r\\u{1b}[2J\\n? y approve?
       y approve · n/Esc deny
 
+      │
+
       mock · escaped-command · \
       "
     })
@@ -113,6 +113,28 @@ fn approval_prompt_escapes_control_characters() {
       │
 
       mock · escaped-command · \
+      "
+    })
+    .quit()
+    .run();
+}
+
+#[test]
+fn approval_prompt_waits_for_empty_composer() {
+  Test::new()
+    .model("mock:approval-required-command")
+    .submit("foo")
+    .expect_screen_contains("y approve · n/Esc deny")
+    .type_text("xy")
+    .expect_screen_contains(indoc! {
+      "
+
+      ? Approve echo bar?
+      clear input to answer · Esc deny
+
+      │ xy
+
+      mock · approval-required-command · \
       "
     })
     .quit()

@@ -12,6 +12,33 @@ pub(crate) struct State {
 }
 
 impl State {
+  fn approval_response(&self, action: &Action) -> Option<ToolApproval> {
+    self.run.as_ref()?.approval.as_ref()?;
+
+    match action {
+      Action::Edit(Input {
+        key: Key::Char(character),
+        ctrl: false,
+        alt: false,
+        ..
+      }) if self.composer.is_empty() => match character.to_ascii_lowercase() {
+        'n' => Some(ToolApproval::Denied),
+        'y' => Some(ToolApproval::Approved),
+        _ => None,
+      },
+      Action::Interrupt => Some(ToolApproval::Denied),
+      Action::CompleteCommand
+      | Action::Edit(_)
+      | Action::Paste(_)
+      | Action::Quit
+      | Action::SelectNext
+      | Action::SelectPrevious
+      | Action::Submit
+      | Action::SubmitImmediately
+      | Action::ToggleReasoning => None,
+    }
+  }
+
   fn finish_run(&mut self, entry: Option<TranscriptEntry>) {
     let transcript = &mut self.session.transcript;
 
@@ -29,65 +56,40 @@ impl State {
         .collect();
     }
 
-    match self.run.as_ref().and_then(|run| run.approval.as_ref()) {
-      Some(_) => match action {
-        Action::Edit(input) if input.key == Key::Char('y') => {
-          self.resolve_approval(ToolApproval::Approved);
-        }
-        Action::Edit(input) if input.key == Key::Char('Y') => {
-          self.resolve_approval(ToolApproval::Approved);
-        }
-        Action::Edit(input) if input.key == Key::Char('n') => {
-          self.resolve_approval(ToolApproval::Denied);
-        }
-        Action::Edit(input) if input.key == Key::Char('N') => {
-          self.resolve_approval(ToolApproval::Denied);
-        }
-        Action::Interrupt => {
-          self.resolve_approval(ToolApproval::Denied);
-        }
-        Action::ToggleReasoning => {
-          self.reasoning_expanded = !self.reasoning_expanded;
-        }
-        Action::CompleteCommand
-        | Action::Edit(_)
-        | Action::Paste(_)
-        | Action::Quit
-        | Action::SelectNext
-        | Action::SelectPrevious
-        | Action::Submit
-        | Action::SubmitImmediately => {}
-      },
-      None => match action {
-        Action::CompleteCommand => {
-          if !self.composer.complete_command() {
-            self.composer.input(Input {
-              key: Key::Tab,
-              ..Default::default()
-            });
-          }
-        }
-        Action::Edit(input) => self.composer.input(input),
-        Action::Interrupt => {
-          let effects = self.interrupt_agent();
+    if let Some(approval) = self.approval_response(&action) {
+      self.resolve_approval(approval);
+      return Vec::new();
+    }
 
-          if effects.is_empty() {
-            return effects;
-          }
+    match action {
+      Action::CompleteCommand => {
+        if !self.composer.complete_command() {
+          self.composer.input(Input {
+            key: Key::Tab,
+            ..Default::default()
+          });
+        }
+      }
+      Action::Edit(input) => self.composer.input(input),
+      Action::Interrupt => {
+        let effects = self.interrupt_agent();
 
-          return effects.into_iter().chain(self.run_next_queued()).collect();
+        if effects.is_empty() {
+          return effects;
         }
-        Action::Paste(input) => self.composer.paste(&input),
-        Action::Quit => self.quit(),
-        Action::SelectNext => self.composer.select_next(),
-        Action::SelectPrevious => self.composer.select_previous(),
-        Action::Submit | Action::SubmitImmediately => {
-          return self.submit(&action);
-        }
-        Action::ToggleReasoning => {
-          self.reasoning_expanded = !self.reasoning_expanded;
-        }
-      },
+
+        return effects.into_iter().chain(self.run_next_queued()).collect();
+      }
+      Action::Paste(input) => self.composer.paste(&input),
+      Action::Quit => self.quit(),
+      Action::SelectNext => self.composer.select_next(),
+      Action::SelectPrevious => self.composer.select_previous(),
+      Action::Submit | Action::SubmitImmediately => {
+        return self.submit(&action);
+      }
+      Action::ToggleReasoning => {
+        self.reasoning_expanded = !self.reasoning_expanded;
+      }
     }
 
     Vec::new()
@@ -485,6 +487,70 @@ mod tests {
       state.session.transcript.entries,
       [TranscriptEntry::Notice("bar".into())]
     );
+  }
+
+  #[test]
+  fn approval_input() {
+    #[track_caller]
+    fn case(composer: &str, action: Action, approval: Option<ToolApproval>, input: &str) {
+      let mut state = State::new(Session::new(
+        &Settings {
+          directory: "foo".into(),
+          model: "mock:local".parse().unwrap(),
+          prompt: Some(composer.into()),
+          yolo: false,
+        },
+        0,
+      ));
+
+      let (request, mut response_receiver) = ApprovalRequest::new(ToolInvocation::new(
+        "foo",
+        ToolInvocationKind::Command(CommandTool {
+          command: "bar".into(),
+          cwd: None,
+          timeout_seconds: None,
+        }),
+      ));
+
+      state.run = Some(Run {
+        approval: Some(request),
+        ..Run::new(0)
+      });
+
+      assert_eq!(state.handle_action(action), []);
+      assert_eq!(response_receiver.try_recv().ok(), approval);
+      assert_eq!(state.composer.input_text(), input);
+    }
+
+    fn edit(character: char, ctrl: bool, alt: bool) -> Action {
+      Action::Edit(Input {
+        key: Key::Char(character),
+        ctrl,
+        alt,
+        shift: false,
+      })
+    }
+
+    case(
+      "",
+      edit('y', false, false),
+      Some(ToolApproval::Approved),
+      "",
+    );
+    case(
+      "",
+      edit('Y', false, false),
+      Some(ToolApproval::Approved),
+      "",
+    );
+    case("", edit('n', false, false), Some(ToolApproval::Denied), "");
+    case("", edit('N', false, false), Some(ToolApproval::Denied), "");
+    case("", Action::Interrupt, Some(ToolApproval::Denied), "");
+    case("", edit('x', false, false), None, "x");
+    case("", edit('y', true, false), None, "");
+    case("", edit('n', false, true), None, "");
+    case("", Action::Paste("foo".into()), None, "foo");
+    case("foo", edit('y', false, false), None, "fooy");
   }
 
   #[tokio::test]

@@ -2,6 +2,7 @@ use super::*;
 
 #[derive(Debug)]
 pub(crate) struct ApprovalPromptComponent<'a> {
+  pub(crate) answerable: bool,
   pub(crate) request: &'a ApprovalRequest,
 }
 
@@ -15,12 +16,20 @@ impl Component for ApprovalPromptComponent<'_> {
           Span::raw(self.request.invocation.to_string()),
           Span::raw("?"),
         ]),
-        LineComponent::from([
-          Span::styled("y", Style::Success),
-          Span::styled(" approve · ", Style::Muted),
-          Span::styled("n/Esc", Style::Danger),
-          Span::styled(" deny", Style::Muted),
-        ]),
+        if self.answerable {
+          LineComponent::from([
+            Span::styled("y", Style::Success),
+            Span::styled(" approve · ", Style::Muted),
+            Span::styled("n/Esc", Style::Danger),
+            Span::styled(" deny", Style::Muted),
+          ])
+        } else {
+          LineComponent::from([
+            Span::styled("clear input to answer · ", Style::Muted),
+            Span::styled("Esc", Style::Danger),
+            Span::styled(" deny", Style::Muted),
+          ])
+        },
       ],
     }
     .render(width)
