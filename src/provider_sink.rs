@@ -33,7 +33,10 @@ impl ProviderSink {
         content: AssistantContent::ToolCall(_),
         ..
       } => return Ok(()),
-      _ => {}
+      MessageUpdate::Content { .. }
+      | MessageUpdate::MessageId(_)
+      | MessageUpdate::ReasoningDelta { .. }
+      | MessageUpdate::Text { .. } => {}
     }
 
     self.send(AgentEvent::Update(update))

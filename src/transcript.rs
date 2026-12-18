@@ -29,7 +29,11 @@ impl Transcript {
             TranscriptEntry::Message(Message::User(content)) => content
               .iter()
               .any(|content| content.is_tool_result_for(&call.id)),
-            _ => false,
+            TranscriptEntry::Draft(_)
+            | TranscriptEntry::Error(_)
+            | TranscriptEntry::Interrupted
+            | TranscriptEntry::Message(Message::Agent(_))
+            | TranscriptEntry::Notice(_) => false,
           })
         })
         .map(|call| {
@@ -54,7 +58,10 @@ impl Transcript {
     self.entries.iter().rev().find_map(|entry| match entry {
       TranscriptEntry::Draft(buffer) => buffer.message().text(),
       TranscriptEntry::Message(Message::Agent(message)) => message.text(),
-      _ => None,
+      TranscriptEntry::Error(_)
+      | TranscriptEntry::Interrupted
+      | TranscriptEntry::Message(Message::User(_))
+      | TranscriptEntry::Notice(_) => None,
     })
   }
 

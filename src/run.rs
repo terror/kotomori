@@ -73,7 +73,11 @@ impl Run {
       } => {
         self.activity = AgentActivity::Waiting;
       }
-      _ => {}
+      MessageUpdate::Complete(_)
+      | MessageUpdate::Content { .. }
+      | MessageUpdate::MessageId(_)
+      | MessageUpdate::ReasoningDelta { .. }
+      | MessageUpdate::Text { .. } => {}
     }
 
     self.message.apply(update);
