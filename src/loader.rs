@@ -28,8 +28,7 @@ impl Loader {
       .map(|directory| directory.join(Self::AGENTS))
       .filter(|path| path.is_file())
       .map(|path| {
-        let contents = fs::read_to_string(&path)
-          .with_context(|| format!("failed to read {}", path.display()))?;
+        let contents = fs::read_to_string(&path).context(error::AgentsRead { path: &path })?;
 
         Ok(format!("{}:\n{}", path.display(), contents.trim_end()))
       })

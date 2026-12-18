@@ -8,12 +8,18 @@ pub(crate) struct ProviderSink {
 
 impl ProviderSink {
   pub(crate) fn notice(&self, notice: String) -> Result {
-    self.event_sender.send(Event::Agent {
-      event: AgentEvent::Notice(notice),
-      run_id: self.run_id,
-    })?;
+    self.send(AgentEvent::Notice(notice))
+  }
 
-    Ok(())
+  pub(crate) fn send(&self, event: AgentEvent) -> Result {
+    self
+      .event_sender
+      .send(Event::Agent {
+        event,
+        run_id: self.run_id,
+      })
+      .ok()
+      .context(error::EventChannelClosed)
   }
 
   pub(crate) fn update(&self, mut update: MessageUpdate) -> Result {
@@ -30,12 +36,7 @@ impl ProviderSink {
       _ => {}
     }
 
-    self.event_sender.send(Event::Agent {
-      event: AgentEvent::Update(update),
-      run_id: self.run_id,
-    })?;
-
-    Ok(())
+    self.send(AgentEvent::Update(update))
   }
 
   pub(crate) fn update_many(&self, updates: impl IntoIterator<Item = MessageUpdate>) -> Result {

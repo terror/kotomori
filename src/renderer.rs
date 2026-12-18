@@ -8,14 +8,14 @@ pub(crate) struct Renderer<W: Write = BufWriter<Stdout>> {
 
 impl Renderer {
   pub(crate) fn new() -> Result<Self> {
-    enable_raw_mode().context("failed to enable raw mode")?;
+    enable_raw_mode().context(error::TerminalRawMode)?;
 
     let mut renderer = Self {
       current: None,
       stdout: BufWriter::new(io::stdout()),
     };
 
-    queue!(renderer.stdout, Hide).context("failed to hide cursor")?;
+    queue!(renderer.stdout, Hide).context(error::TerminalCursor)?;
 
     crossterm::execute!(renderer.stdout, EnableBracketedPaste)
       .or_else(|error| {
@@ -25,7 +25,7 @@ impl Renderer {
           Err(error)
         }
       })
-      .context("failed to enable bracketed paste")?;
+      .context(error::TerminalBracketedPaste)?;
 
     Ok(renderer)
   }
@@ -33,7 +33,7 @@ impl Renderer {
 
 impl<W: Write> Renderer<W> {
   pub(crate) fn draw(&mut self, render: impl FnOnce(Dimensions) -> Vec<LineComponent>) -> Result {
-    let (width, height) = crossterm_terminal::size().context("failed to read terminal size")?;
+    let (width, height) = crossterm_terminal::size().context(error::TerminalSize)?;
 
     let dimensions = Dimensions {
       height: usize::from(height),
@@ -45,14 +45,13 @@ impl<W: Write> Renderer<W> {
       .map(|line| format!("{line}{}", Style::None.sequence()))
       .collect::<Vec<_>>();
 
-    self.draw_frame(Frame::new(lines, dimensions))?;
-
-    self.stdout.flush()?;
-
-    Ok(())
+    self
+      .draw_frame(Frame::new(lines, dimensions))
+      .and_then(|()| self.stdout.flush())
+      .context(error::TerminalWrite)
   }
 
-  fn draw_frame(&mut self, mut next: Frame) -> Result {
+  fn draw_frame(&mut self, mut next: Frame) -> io::Result<()> {
     let Some(current) = self.current.as_ref() else {
       self.stdout.begin_synchronized_update()?;
       self.stdout.write_lines(&next.lines)?;

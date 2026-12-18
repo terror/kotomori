@@ -7,17 +7,19 @@ pub(crate) struct Model {
 }
 
 impl Model {
-  pub(crate) fn new(provider: &str, name: &str) -> Result<Self> {
+  pub(crate) fn new(provider: &str, name: &str) -> Result<Self, ModelError> {
     let provider = provider.trim();
 
-    if provider.is_empty() {
-      bail!("model provider cannot be empty");
+    ensure! {
+      !provider.is_empty(),
+      model_error::EmptyProvider,
     }
 
     let name = name.trim();
 
-    if name.is_empty() {
-      bail!("model name cannot be empty");
+    ensure! {
+      !name.is_empty(),
+      model_error::EmptyName,
     }
 
     Ok(Self {
@@ -52,12 +54,10 @@ impl FromSql for Model {
 }
 
 impl FromStr for Model {
-  type Err = Error;
+  type Err = ModelError;
 
-  fn from_str(s: &str) -> Result<Self> {
-    let Some((provider, name)) = s.split_once(':') else {
-      bail!("model must be PROVIDER:MODEL");
-    };
+  fn from_str(s: &str) -> Result<Self, Self::Err> {
+    let (provider, name) = s.split_once(':').context(model_error::MissingSeparator)?;
 
     Self::new(provider, name)
   }

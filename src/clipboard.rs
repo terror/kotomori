@@ -6,7 +6,7 @@ pub(crate) struct Clipboard {
 }
 
 impl Clipboard {
-  pub(crate) fn copy(&mut self, text: String) -> Result {
+  pub(crate) fn copy(&mut self, text: String) -> Result<(), arboard::Error> {
     let clipboard = match &mut self.inner {
       Some(clipboard) => clipboard,
       clipboard => clipboard.insert(arboard::Clipboard::new()?),

@@ -25,7 +25,7 @@ impl Provider for Mock {
                     arguments: serde_json::json!({
                       "command": "echo bar",
                     }),
-                    name: ToolName::new("command")?,
+                    name: ToolName::new("command").unwrap(),
                   },
                 )),
                 AssistantContent::text("qux"),
@@ -36,7 +36,7 @@ impl Provider for Mock {
         }
         "command-output" if request.messages.len() == 1 => AssistantContent::tool_call(
           "foo",
-          ToolName::new("command")?,
+          ToolName::new("command").unwrap(),
           serde_json::json!({
             "command": if cfg!(windows) { "type foo" } else { "cat foo" },
           }),
@@ -46,18 +46,21 @@ impl Provider for Mock {
           AssistantContent::Reasoning(Reasoning::encrypted("bar").sealed("mock"))
         }
         "error" if request.messages.len() == 1 => {
-          bail!("foo\nbar");
+          return error::Mock {
+            message: "foo\nbar",
+          }
+          .fail();
         }
         "escaped-command" if request.messages.len() == 1 => AssistantContent::tool_call(
           "foo",
-          ToolName::new("command")?,
+          ToolName::new("command").unwrap(),
           serde_json::json!({
             "command": "echo foo\r\x1b[2J\n? y approve",
           }),
         ),
         "failed-command" if request.messages.len() == 1 => AssistantContent::tool_call(
           "foo",
-          ToolName::new("command")?,
+          ToolName::new("command").unwrap(),
           serde_json::json!({
             "command": "echo bar&&echo baz>&2&&exit 1",
             "cwd": "foo",
@@ -67,14 +70,14 @@ impl Provider for Mock {
           let content = vec![
             AssistantContent::tool_call(
               "foo",
-              ToolName::new("command")?,
+              ToolName::new("command").unwrap(),
               serde_json::json!({"command": "echo bar>foo"}),
             ),
             AssistantContent::ToolCall(::rig::message::ToolCall::from_wire(
               "bar",
               ToolFunction {
                 arguments: serde_json::json!({}),
-                name: ToolName::new("command")?,
+                name: ToolName::new("command").unwrap(),
               },
             )),
           ];
@@ -140,7 +143,7 @@ impl Provider for Mock {
             "foo",
             ToolFunction {
               arguments: serde_json::json!({}),
-              name: ToolName::new("unknown")?,
+              name: ToolName::new("unknown").unwrap(),
             },
           ))
         }

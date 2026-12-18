@@ -40,7 +40,7 @@ impl App {
 
         let result = now()
           .and_then(|now| self.database.fork_session(&state.session, now))
-          .map_err(|error| error.to_string());
+          .map_err(|error| ErrorChain(&error).to_string());
 
         self.handle_event(Event::SessionForked(result))?;
       }
@@ -74,7 +74,7 @@ impl App {
 
         let result = now()
           .and_then(|updated_at| self.database.save_session(session, updated_at))
-          .map_err(|error| error.to_string());
+          .map_err(|error| ErrorChain(&error).to_string());
 
         self.handle_event(Event::SessionSaved(result))?;
       }
@@ -97,7 +97,7 @@ impl App {
             ResumePickerAction::Resume(id) => self.resume(id)?,
           }
         }
-        Event::Error(error) => bail!("failed to read terminal input: {error}"),
+        Event::Error(message) => return error::TerminalInput { message }.fail(),
         Event::Agent { .. }
         | Event::ClipboardCopied(_)
         | Event::Resize
