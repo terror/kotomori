@@ -52,7 +52,7 @@ impl<'a> TranscriptBlock<'a> {
               UserMessageContent::ToolResult {
                 call: id, result, ..
               } if *id == call.id => Some(result),
-              _ => None,
+              UserMessageContent::Text(_) | UserMessageContent::ToolResult { .. } => None,
             }),
         },
         Err(_) => Self::Raw(format!(
