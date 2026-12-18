@@ -4,7 +4,7 @@ use super::*;
 pub(crate) struct Mock;
 
 impl Provider for Mock {
-  #[allow(clippy::too_many_lines)]
+  #[expect(clippy::too_many_lines)]
   fn stream<'a>(
     &'a self,
     request: Request<'a>,

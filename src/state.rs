@@ -565,7 +565,7 @@ mod tests {
   }
 
   #[test]
-  #[allow(clippy::too_many_lines)]
+  #[expect(clippy::too_many_lines)]
   fn completed_messages_survive_resumption() {
     let settings = Settings {
       directory: "foo".into(),
