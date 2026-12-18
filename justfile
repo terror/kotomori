@@ -20,11 +20,12 @@ check:
 [group: 'check']
 ci: test clippy forbid
   cargo fmt --all -- --check
+  shellcheck bin/*
   cargo update --locked --package kotomori
 
 [group: 'check']
 clippy:
-  cargo clippy --all --all-targets
+  cargo clippy --all --all-targets -- --deny warnings
 
 [group: 'format']
 fmt:
