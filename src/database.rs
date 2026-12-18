@@ -34,11 +34,7 @@ impl Database {
     })
   }
 
-  pub(crate) fn get_sessions(&self, directory: &Path) -> Result<Vec<SessionSummary>> {
-    let directory = directory
-      .to_str()
-      .context(error::DirectoryUnicode { path: directory })?;
-
+  pub(crate) fn get_sessions(&self, directory: &Utf8Path) -> Result<Vec<SessionSummary>> {
     self
       .connection
       .prepare(
@@ -49,7 +45,7 @@ impl Database {
       )
       .and_then(|mut statement| {
         statement
-          .query_map([directory], |row| {
+          .query_map([directory.as_str()], |row| {
             Ok(SessionSummary {
               directory: row.get::<_, String>(2)?.into(),
               id: row.get(0)?,
@@ -97,7 +93,7 @@ impl Database {
       .context(error::SessionLoad { id })
   }
 
-  pub(crate) fn new(path: &Path) -> Result<Self> {
+  pub(crate) fn new(path: &Utf8Path) -> Result<Self> {
     let directory = path.parent().context(error::DatabaseParent { path })?;
 
     fs::create_dir_all(directory).context(error::StateDirectory { path: directory })?;
@@ -106,13 +102,7 @@ impl Database {
   }
 
   pub(crate) fn save_session(&self, session: &Session, updated_at: u64) -> Result<SavedSession> {
-    let directory = session
-      .settings
-      .directory
-      .to_str()
-      .context(error::DirectoryUnicode {
-        path: &session.settings.directory,
-      })?;
+    let directory = session.settings.directory.as_str();
 
     let entries =
       serde_json::to_string(&session.transcript.entries).context(error::TranscriptSerialize)?;
@@ -213,10 +203,10 @@ impl TryFrom<Connection> for Database {
   }
 }
 
-impl TryFrom<&Path> for Database {
+impl TryFrom<&Utf8Path> for Database {
   type Error = Error;
 
-  fn try_from(path: &Path) -> Result<Self> {
+  fn try_from(path: &Utf8Path) -> Result<Self> {
     #[cfg(unix)]
     {
       let directory = path.parent().context(error::DatabaseParent { path })?;
@@ -366,7 +356,7 @@ mod tests {
     );
 
     assert_eq!(
-      database.get_sessions(Path::new("foo")).unwrap(),
+      database.get_sessions(Utf8Path::new("foo")).unwrap(),
       [SessionSummary {
         directory: "foo".into(),
         id: 1,
@@ -404,7 +394,7 @@ mod tests {
     );
 
     assert_eq!(
-      ErrorChain(&database.get_sessions(Path::new("foo")).unwrap_err()).to_string(),
+      ErrorChain(&database.get_sessions(Utf8Path::new("foo")).unwrap_err()).to_string(),
       "failed to list sessions: Conversion error from type Text at index: 3, model must be PROVIDER:MODEL: model must be PROVIDER:MODEL",
     );
   }
@@ -443,7 +433,7 @@ mod tests {
 
       if updated_at < 0 {
         assert_eq!(
-          ErrorChain(&database.get_sessions(Path::new("foo")).unwrap_err()).to_string(),
+          ErrorChain(&database.get_sessions(Utf8Path::new("foo")).unwrap_err()).to_string(),
           "failed to list sessions: Integer -1 out of range at index 1",
         );
       }

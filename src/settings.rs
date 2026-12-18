@@ -2,7 +2,7 @@ use super::*;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Settings {
-  pub(crate) directory: PathBuf,
+  pub(crate) directory: Utf8PathBuf,
   pub(crate) model: Model,
   pub(crate) prompt: Option<String>,
   pub(crate) yolo: bool,
@@ -26,11 +26,12 @@ impl Settings {
 
     let directory = match options.directory {
       Some(directory) => directory,
-      None => env::current_dir().context(error::CurrentDir)?,
+      None => Utf8PathBuf::from_path_buf(env::current_dir().context(error::CurrentDir)?)
+        .map_err(|path| error::PathUnicode { path }.build())?,
     };
 
     let directory = directory
-      .canonicalize()
+      .canonicalize_utf8()
       .context(error::DirectoryResolve { path: &directory })?;
 
     ensure! {

@@ -2,7 +2,7 @@ use super::*;
 
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) struct SessionSummary {
-  pub(crate) directory: PathBuf,
+  pub(crate) directory: Utf8PathBuf,
   pub(crate) id: i64,
   pub(crate) model: Model,
   pub(crate) title: Option<String>,

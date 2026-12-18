@@ -154,7 +154,7 @@ impl Agent {
       The command tool runs commands using the platform's system shell. Omit
       `cwd` to use the current working directory. Do not invent absolute paths.
       ",
-      self.loader.cwd.display(),
+      self.loader.cwd,
     };
 
     Ok(
@@ -179,7 +179,7 @@ impl Drop for Agent {
 
 #[cfg(test)]
 mod tests {
-  use {super::*, serde_json::json, std::collections::VecDeque, tempfile::TempDir};
+  use {super::*, camino_tempfile::Utf8TempDir, serde_json::json, std::collections::VecDeque};
 
   const COMMAND_OUTPUT: &str = if cfg!(windows) { "bar\r\n" } else { "bar\n" };
 
@@ -221,7 +221,7 @@ mod tests {
 
   struct TestAgent {
     agent: Agent,
-    directory: TempDir,
+    directory: Utf8TempDir,
     events: UnboundedReceiver<Event>,
     requests: Arc<Mutex<Vec<Vec<Message>>>>,
   }
@@ -230,7 +230,7 @@ mod tests {
     fn new(responses: Vec<TestResponse>, yolo: bool) -> Self {
       let (event_sender, events) = mpsc::unbounded_channel();
 
-      let directory = tempfile::tempdir().unwrap();
+      let directory = camino_tempfile::tempdir().unwrap();
 
       let requests = Arc::new(Mutex::new(Vec::new()));
 
@@ -479,7 +479,7 @@ mod tests {
 
   #[test]
   fn system_prompt() {
-    fn context(directory: &Path) -> String {
+    fn context(directory: &Utf8Path) -> String {
       formatdoc! {
         "
         Current working directory: {}
@@ -487,7 +487,7 @@ mod tests {
         The command tool runs commands using the platform's system shell. Omit
         `cwd` to use the current working directory. Do not invent absolute paths.
         ",
-        directory.display(),
+        directory,
       }
       .trim_end()
       .to_string()
@@ -496,7 +496,7 @@ mod tests {
     #[track_caller]
     fn case<F>(agents: Option<&str>, expected: F)
     where
-      F: FnOnce(&Path, &Path) -> String,
+      F: FnOnce(&Utf8Path, &Utf8Path) -> String,
     {
       let test_agent = TestAgent::new(Vec::new(), true);
 
@@ -521,7 +521,7 @@ mod tests {
         "{}\n\n{}\n\n{}:\nfoo",
         SYSTEM_PROMPT.as_str(),
         context(directory),
-        agents_path.display()
+        agents_path
       )
     });
   }

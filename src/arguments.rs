@@ -25,6 +25,9 @@ impl Arguments {
         .join(".local/state/kotomori")
     };
 
+    let root =
+      Utf8PathBuf::from_path_buf(root).map_err(|path| error::PathUnicode { path }.build())?;
+
     let database = Database::new(&root.join(Self::DATABASE_NAME))?;
 
     match self.subcommand {
