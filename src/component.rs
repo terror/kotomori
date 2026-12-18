@@ -1,4 +1,4 @@
-use super::*;
+use {super::*, markdown_style_sheet::MarkdownStyleSheet};
 
 mod approval_prompt;
 mod composer;
@@ -11,6 +11,7 @@ mod line;
 mod lines;
 mod list;
 mod markdown;
+mod markdown_style_sheet;
 mod padding;
 mod queued_inputs;
 mod resume_picker;
