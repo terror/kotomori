@@ -10,7 +10,10 @@ impl Database {
   const SCHEMA_VERSION: usize = Self::MIGRATIONS.len();
 
   pub(crate) fn fork_session(&self, session: &Session, now: u64) -> Result<Session> {
-    let transaction = self.connection.unchecked_transaction()?;
+    let transaction = self
+      .connection
+      .unchecked_transaction()
+      .context(error::TransactionBegin)?;
 
     self.save_session(session, now)?;
 
@@ -22,7 +25,7 @@ impl Database {
 
     let saved = self.save_session(&session, now)?;
 
-    transaction.commit()?;
+    transaction.commit().context(error::TransactionCommit)?;
 
     Ok(Session {
       id: Some(saved.id),
@@ -34,26 +37,30 @@ impl Database {
   pub(crate) fn get_sessions(&self, directory: &Path) -> Result<Vec<SessionSummary>> {
     let directory = directory
       .to_str()
-      .context("current directory is not valid UTF-8")?;
+      .context(error::DirectoryUnicode { path: directory })?;
 
-    let mut statement = self.connection.prepare(
-      "SELECT id, updated_at, directory, model, title
-       FROM sessions
-       WHERE directory = ?1
-       ORDER BY updated_at DESC, id DESC",
-    )?;
-
-    let rows = statement.query_map([directory], |row| {
-      Ok(SessionSummary {
-        directory: row.get::<_, String>(2)?.into(),
-        id: row.get(0)?,
-        model: row.get(3)?,
-        title: row.get(4)?,
-        updated_at: row.get(1)?,
+    self
+      .connection
+      .prepare(
+        "SELECT id, updated_at, directory, model, title
+         FROM sessions
+         WHERE directory = ?1
+         ORDER BY updated_at DESC, id DESC",
+      )
+      .and_then(|mut statement| {
+        statement
+          .query_map([directory], |row| {
+            Ok(SessionSummary {
+              directory: row.get::<_, String>(2)?.into(),
+              id: row.get(0)?,
+              model: row.get(3)?,
+              title: row.get(4)?,
+              updated_at: row.get(1)?,
+            })
+          })?
+          .collect()
       })
-    })?;
-
-    rows.collect::<rusqlite::Result<_>>().map_err(Into::into)
+      .context(error::SessionsList)
   }
 
   pub(crate) fn load_session(&self, id: i64, settings: &Settings) -> Result<Session> {
@@ -87,16 +94,13 @@ impl Database {
           })
         },
       )
-      .with_context(|| format!("failed to load session `{id}`"))
+      .context(error::SessionLoad { id })
   }
 
   pub(crate) fn new(path: &Path) -> Result<Self> {
-    let directory = path
-      .parent()
-      .context("database path has no parent directory")?;
+    let directory = path.parent().context(error::DatabaseParent { path })?;
 
-    fs::create_dir_all(directory)
-      .with_context(|| format!("failed to create state directory {}", directory.display()))?;
+    fs::create_dir_all(directory).context(error::StateDirectory { path: directory })?;
 
     Self::try_from(path)
   }
@@ -106,53 +110,62 @@ impl Database {
       .settings
       .directory
       .to_str()
-      .context("session directory is not valid UTF-8")?;
+      .context(error::DirectoryUnicode {
+        path: &session.settings.directory,
+      })?;
 
-    let entries = serde_json::to_string(&session.transcript.entries)
-      .context("failed to serialize session transcript")?;
+    let entries =
+      serde_json::to_string(&session.transcript.entries).context(error::TranscriptSerialize)?;
 
     let title = session.title.clone().or_else(|| session.generate_title());
 
     let id = if let Some(id) = session.id {
-      let updated = self.connection.execute(
-        "UPDATE sessions SET
-           updated_at = ?1,
-           directory = ?2,
-           model = ?3,
-           title = ?4,
-           entries = ?5
-         WHERE id = ?6",
-        params![
-          updated_at,
-          directory,
-          session.settings.model.to_string(),
-          title,
-          entries,
-          id,
-        ],
-      )?;
+      let updated = self
+        .connection
+        .execute(
+          "UPDATE sessions SET
+             updated_at = ?1,
+             directory = ?2,
+             model = ?3,
+             title = ?4,
+             entries = ?5
+           WHERE id = ?6",
+          params![
+            updated_at,
+            directory,
+            session.settings.model.to_string(),
+            title,
+            entries,
+            id,
+          ],
+        )
+        .context(error::SessionUpdate { id })?;
 
-      if updated == 0 {
-        bail!("session `{id}` no longer exists");
+      ensure! {
+        updated != 0,
+        error::SessionMissing { id },
       }
 
       id
     } else {
-      self.connection.query_row(
-        "INSERT INTO sessions (
-           created_at, updated_at, directory, model, title, entries
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-         RETURNING id",
-        params![
-          session.created_at,
-          updated_at,
-          directory,
-          session.settings.model.to_string(),
-          title,
-          entries,
-        ],
-        |row| row.get(0),
-      )?
+      self
+        .connection
+        .query_row(
+          "INSERT INTO sessions (
+             created_at, updated_at, directory, model, title, entries
+           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+           RETURNING id",
+          params![
+            session.created_at,
+            updated_at,
+            directory,
+            session.settings.model.to_string(),
+            title,
+            entries,
+          ],
+          |row| row.get(0),
+        )
+        .context(error::SessionInsert)?
     };
 
     Ok(SavedSession {
@@ -164,38 +177,34 @@ impl Database {
 }
 
 impl TryFrom<Connection> for Database {
-  type Error = Error;
+  type Error = SchemaError;
 
-  fn try_from(mut connection: Connection) -> Result<Self> {
+  fn try_from(mut connection: Connection) -> Result<Self, Self::Error> {
     connection.busy_timeout(Duration::from_secs(5))?;
     connection.pragma_update(None, "journal_mode", "WAL")?;
 
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
-    let version: i64 = transaction.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    let version = transaction.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))?;
 
-    let Ok(version) = usize::try_from(version) else {
-      bail!(
-        "database schema version {version} is unsupported; expected {}",
-        Self::SCHEMA_VERSION,
-      );
+    let unsupported = schema_error::UnsupportedVersion {
+      expected: Self::SCHEMA_VERSION,
+      version,
     };
 
-    if version > Self::SCHEMA_VERSION {
-      bail!(
-        "database schema version {version} is unsupported; expected {}",
-        Self::SCHEMA_VERSION,
-      );
-    }
+    let version = usize::try_from(version)
+      .ok()
+      .filter(|version| *version <= Self::SCHEMA_VERSION)
+      .context(unsupported)?;
 
     for (version, migration) in Self::MIGRATIONS.iter().enumerate().skip(version) {
       let version = version + 1;
 
       transaction
         .execute_batch(migration)
-        .with_context(|| format!("failed to apply database migration {version}"))?;
+        .context(schema_error::Migration { version })?;
 
-      transaction.pragma_update(None, "user_version", i64::try_from(version)?)?;
+      transaction.pragma_update(None, "user_version", version)?;
     }
 
     transaction.commit()?;
@@ -210,19 +219,21 @@ impl TryFrom<&Path> for Database {
   fn try_from(path: &Path) -> Result<Self> {
     #[cfg(unix)]
     {
-      let directory = path
-        .parent()
-        .context("database path has no parent directory")?;
+      let directory = path.parent().context(error::DatabaseParent { path })?;
 
-      fs::set_permissions(directory, fs::Permissions::from_mode(0o700))?;
+      fs::set_permissions(directory, fs::Permissions::from_mode(0o700))
+        .context(error::DatabasePermissions { path: directory })?;
     }
 
-    let database = Self::try_from(Connection::open(path)?)
-      .with_context(|| format!("failed to open database `{}`", path.display()))?;
+    let database = Connection::open(path)
+      .map_err(SchemaError::from)
+      .and_then(Self::try_from)
+      .context(error::DatabaseOpen { path })?;
 
     #[cfg(unix)]
     {
-      fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+      fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+        .context(error::DatabasePermissions { path })?;
     }
 
     Ok(database)
@@ -259,13 +270,14 @@ mod tests {
       };
 
       assert_matches!(
-        database
-          .save_session(&session, updated_at)
-          .unwrap_err()
-          .downcast::<rusqlite::Error>()
-          .unwrap(),
-        rusqlite::Error::ToSqlConversionFailure(error)
-          if error.is::<std::num::TryFromIntError>(),
+        database.save_session(&session, updated_at).unwrap_err(),
+        Error::SessionInsert {
+          source: rusqlite::Error::ToSqlConversionFailure(error),
+          ..
+        } | Error::SessionUpdate {
+          source: rusqlite::Error::ToSqlConversionFailure(error),
+          ..
+        } if error.is::<std::num::TryFromIntError>(),
       );
 
       assert_eq!(session.id, id);
@@ -387,16 +399,13 @@ mod tests {
       .unwrap();
 
     assert_eq!(
-      format!("{:#}", database.load_session(1, &settings).unwrap_err()),
+      ErrorChain(&database.load_session(1, &settings).unwrap_err()).to_string(),
       "failed to load session `1`: Conversion error from type Text at index: 4, model must be PROVIDER:MODEL: model must be PROVIDER:MODEL",
     );
 
     assert_eq!(
-      database
-        .get_sessions(Path::new("foo"))
-        .unwrap_err()
-        .to_string(),
-      "Conversion error from type Text at index: 3, model must be PROVIDER:MODEL",
+      ErrorChain(&database.get_sessions(Path::new("foo")).unwrap_err()).to_string(),
+      "failed to list sessions: Conversion error from type Text at index: 3, model must be PROVIDER:MODEL: model must be PROVIDER:MODEL",
     );
   }
 
@@ -428,17 +437,14 @@ mod tests {
         .unwrap();
 
       assert_eq!(
-        format!("{:#}", database.load_session(1, &settings).unwrap_err()),
+        ErrorChain(&database.load_session(1, &settings).unwrap_err()).to_string(),
         format!("failed to load session `1`: Integer -1 out of range at index {index}"),
       );
 
       if updated_at < 0 {
         assert_eq!(
-          database
-            .get_sessions(Path::new("foo"))
-            .unwrap_err()
-            .to_string(),
-          "Integer -1 out of range at index 1",
+          ErrorChain(&database.get_sessions(Path::new("foo")).unwrap_err()).to_string(),
+          "failed to list sessions: Integer -1 out of range at index 1",
         );
       }
     }

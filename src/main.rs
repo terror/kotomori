@@ -4,7 +4,6 @@ use {
   agent_activity::AgentActivity,
   agent_event::AgentEvent,
   agent_message::AgentMessage,
-  anyhow::{Context, Error, bail},
   app::App,
   approval_policy::ApprovalPolicy,
   approval_request::ApprovalRequest,
@@ -35,6 +34,8 @@ use {
   directory_display::DirectoryDisplay,
   duration_ext::DurationExt,
   effect::Effect,
+  error::Error,
+  error_chain::ErrorChain,
   event::Event,
   execution_limit::ExecutionLimit,
   frame::Frame,
@@ -48,6 +49,7 @@ use {
   message_draft::MessageDraft,
   message_update::MessageUpdate,
   model::Model,
+  model_error::ModelError,
   options::Options,
   patch::Patch,
   path_ext::PathExt,
@@ -62,11 +64,14 @@ use {
   resume_picker::ResumePicker,
   resume_picker_action::ResumePickerAction,
   rig::{
+    ProviderError,
+    client::EnvError,
     completion::{AssistantContent, CompletionRequest, Message as RigMessage, ToolDefinition},
     message::{
       CallId, Reasoning, ReasoningContent, Sealed, ToolFunction, ToolName, ToolResultContent,
       UserContent,
     },
+    providers::{chatgpt::auth::AuthError, registry::RefError},
   },
   run::Run,
   rusqlite::{
@@ -74,6 +79,7 @@ use {
     types::{FromSql, FromSqlError, FromSqlResult, ValueRef},
   },
   saved_session::SavedSession,
+  schema_error::SchemaError,
   schemars::JsonSchema,
   screen::Screen,
   scroll::Scroll,
@@ -83,6 +89,7 @@ use {
   session_summary::SessionSummary,
   settings::Settings,
   smallvec::SmallVec,
+  snafu::{Backtrace, ChainCompat, ErrorCompat, OptionExt as _, ResultExt, Snafu, ensure},
   span::Span,
   state::State,
   std::{
@@ -101,7 +108,7 @@ use {
     str::{self, FromStr},
     sync::{Arc, LazyLock, Mutex, OnceLock},
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, SystemTimeError, UNIX_EPOCH},
   },
   str_ext::StrExt,
   strum::{EnumIter, IntoEnumIterator},
@@ -155,7 +162,7 @@ macro_rules! assert_matches {
 }
 
 #[cfg(test)]
-use {serde_json::Value, temptree::temptree, tool::CommandTool};
+use {serde_json::Value, snafu::IntoError, temptree::temptree, tool::CommandTool};
 
 mod action;
 mod agent;
@@ -179,6 +186,8 @@ mod dimensions;
 mod directory_display;
 mod duration_ext;
 mod effect;
+mod error;
+mod error_chain;
 mod event;
 mod execution_limit;
 mod frame;
@@ -190,6 +199,7 @@ mod message_buffer;
 mod message_draft;
 mod message_update;
 mod model;
+mod model_error;
 mod options;
 mod patch;
 mod path_ext;
@@ -203,6 +213,7 @@ mod resume_picker;
 mod resume_picker_action;
 mod run;
 mod saved_session;
+mod schema_error;
 mod screen;
 mod scroll;
 mod selection;
@@ -244,13 +255,13 @@ fn main() {
   }
 
   let result = Runtime::new()
-    .context("failed to initialize async runtime")
+    .context(error::Runtime)
     .and_then(|runtime| runtime.block_on(Arguments::parse().run()));
 
   if let Err(error) = result {
     eprintln!("error: {error}");
 
-    for (i, error) in error.chain().skip(1).enumerate() {
+    for (i, error) in error.iter_chain().skip(1).enumerate() {
       if i == 0 {
         eprintln!();
         eprintln!("because:");
@@ -259,9 +270,9 @@ fn main() {
       eprintln!("- {error}");
     }
 
-    let backtrace = error.backtrace();
-
-    if backtrace.status() == BacktraceStatus::Captured {
+    if let Some(backtrace) = ErrorCompat::backtrace(&error)
+      && backtrace.status() == BacktraceStatus::Captured
+    {
       eprintln!("backtrace:");
       eprintln!("{backtrace}");
     }
@@ -274,7 +285,7 @@ fn now() -> Result<u64> {
   Ok(
     SystemTime::now()
       .duration_since(UNIX_EPOCH)
-      .context("system clock is before the unix epoch")?
+      .context(error::Clock)?
       .as_secs(),
   )
 }

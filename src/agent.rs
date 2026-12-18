@@ -11,17 +11,18 @@ pub(crate) struct Agent {
 }
 
 impl Agent {
-  async fn approval(&self, run_id: u64, tool_call: &ToolInvocation) -> Result<ToolApproval> {
+  async fn approval(
+    &self,
+    sink: &ProviderSink,
+    tool_call: &ToolInvocation,
+  ) -> Result<ToolApproval> {
     if self.settings.yolo || tool_call.kind.approval() == ApprovalPolicy::None {
       return Ok(ToolApproval::Approved);
     }
 
     let (request, response_receiver) = ApprovalRequest::new(tool_call.clone());
 
-    self.event_sender.send(Event::Agent {
-      event: AgentEvent::ToolApprovalRequest(request),
-      run_id,
-    })?;
+    sink.send(AgentEvent::ToolApprovalRequest(request))?;
 
     Ok(response_receiver.await.unwrap_or(ToolApproval::Denied))
   }
@@ -63,7 +64,7 @@ impl Agent {
     self.task = Some(tokio::spawn(async move {
       if let Err(error) = agent.stream(run_id, messages).await {
         let _ = agent.event_sender.send(Event::Agent {
-          event: AgentEvent::Error(error.to_string()),
+          event: AgentEvent::Error(ErrorChain(&error).to_string()),
           run_id,
         });
       }
@@ -75,12 +76,12 @@ impl Agent {
 
     let tools = ToolInvocationKind::definitions();
 
-    loop {
-      let sink = ProviderSink {
-        event_sender: self.event_sender.clone(),
-        run_id,
-      };
+    let sink = ProviderSink {
+      event_sender: self.event_sender.clone(),
+      run_id,
+    };
 
+    loop {
       let request = Request {
         messages: &messages,
         model: &self.settings.model,
@@ -105,10 +106,7 @@ impl Agent {
 
       let message = Message::Agent(message);
 
-      self.event_sender.send(Event::Agent {
-        event: AgentEvent::Message(message.clone()),
-        run_id,
-      })?;
+      sink.send(AgentEvent::Message(message.clone()))?;
 
       messages.push(message);
 
@@ -118,7 +116,7 @@ impl Agent {
 
       for tool_call in tool_calls {
         let result = match ToolInvocationKind::decode(tool_call.clone()) {
-          Ok(invocation) => match self.approval(run_id, &invocation).await? {
+          Ok(invocation) => match self.approval(&sink, &invocation).await? {
             ToolApproval::Approved => self.tool_executor.execute(&invocation.kind).await,
             ToolApproval::Denied => ToolResult {
               stderr: Some("permission denied".into()),
@@ -126,7 +124,7 @@ impl Agent {
             },
           },
           Err(error) => ToolResult {
-            stderr: Some(format!("{error:#}")),
+            stderr: Some(ErrorChain(&error).to_string()),
             ..Default::default()
           },
         };
@@ -137,21 +135,13 @@ impl Agent {
           result,
         }]);
 
-        self.event_sender.send(Event::Agent {
-          event: AgentEvent::Message(message.clone()),
-          run_id,
-        })?;
+        sink.send(AgentEvent::Message(message.clone()))?;
 
         messages.push(message);
       }
     }
 
-    self.event_sender.send(Event::Agent {
-      event: AgentEvent::Done,
-      run_id,
-    })?;
-
-    Ok(())
+    sink.send(AgentEvent::Done)
   }
 
   fn system_prompt(&self) -> Result<String> {
