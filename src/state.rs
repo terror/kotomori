@@ -3,6 +3,7 @@ use super::*;
 #[derive(Debug)]
 pub(crate) struct State {
   pub(crate) composer: Composer,
+  pub(crate) input_idle: Duration,
   pub(crate) next_run_id: u64,
   pub(crate) queued_inputs: VecDeque<String>,
   pub(crate) reasoning_expanded: bool,
@@ -12,31 +13,15 @@ pub(crate) struct State {
 }
 
 impl State {
-  fn approval_response(&self, action: &Action) -> Option<ToolApproval> {
-    self.run.as_ref()?.approval.as_ref()?;
+  const APPROVAL_DELAY: Duration = Duration::from_secs(1);
 
-    match action {
-      Action::Edit(Input {
-        key: Key::Char(character),
-        ctrl: false,
-        alt: false,
-        ..
-      }) if self.composer.is_empty() => match character.to_ascii_lowercase() {
-        'n' => Some(ToolApproval::Denied),
-        'y' => Some(ToolApproval::Approved),
-        _ => None,
-      },
-      Action::Interrupt => Some(ToolApproval::Denied),
-      Action::CompleteCommand
-      | Action::Edit(_)
-      | Action::Paste(_)
-      | Action::Quit
-      | Action::SelectNext
-      | Action::SelectPrevious
-      | Action::Submit
-      | Action::SubmitImmediately
-      | Action::ToggleReasoning => None,
-    }
+  pub(crate) fn approval(&self) -> Option<&ApprovalRequest> {
+    self
+      .run
+      .as_ref()?
+      .approval
+      .as_ref()
+      .filter(|_| self.input_idle >= Self::APPROVAL_DELAY)
   }
 
   fn finish_run(&mut self, entry: Option<TranscriptEntry>) {
@@ -56,10 +41,12 @@ impl State {
         .collect();
     }
 
-    if let Some(approval) = self.approval_response(&action) {
-      self.resolve_approval(approval);
+    if self.approval().is_some() {
+      self.handle_approval_action(&action);
       return Vec::new();
     }
+
+    self.input_idle = Duration::ZERO;
 
     match action {
       Action::CompleteCommand => {
@@ -93,6 +80,33 @@ impl State {
     }
 
     Vec::new()
+  }
+
+  fn handle_approval_action(&mut self, action: &Action) {
+    match action {
+      Action::Edit(Input {
+        key: Key::Char(character),
+        ctrl: false,
+        alt: false,
+        ..
+      }) => match character.to_ascii_lowercase() {
+        'n' => self.resolve_approval(ToolApproval::Denied),
+        'y' => self.resolve_approval(ToolApproval::Approved),
+        _ => {}
+      },
+      Action::Interrupt => self.resolve_approval(ToolApproval::Denied),
+      Action::ToggleReasoning => {
+        self.reasoning_expanded = !self.reasoning_expanded;
+      }
+      Action::CompleteCommand
+      | Action::Edit(_)
+      | Action::Paste(_)
+      | Action::Quit
+      | Action::SelectNext
+      | Action::SelectPrevious
+      | Action::Submit
+      | Action::SubmitImmediately => {}
+    }
   }
 
   fn handle_command(&mut self, command: Command, arguments: &str) -> Vec<Effect> {
@@ -274,6 +288,8 @@ impl State {
         ))),
       },
       Event::Tick(elapsed) => {
+        self.input_idle = self.input_idle.saturating_add(elapsed);
+
         if let Some(run) = &mut self.run {
           run.tick(elapsed);
         }
@@ -310,6 +326,7 @@ impl State {
         session.settings.prompt.as_deref().unwrap_or_default(),
         history,
       ),
+      input_idle: Duration::MAX,
       next_run_id: 0,
       queued_inputs: VecDeque::new(),
       reasoning_expanded: false,
@@ -492,12 +509,18 @@ mod tests {
   #[test]
   fn approval_input() {
     #[track_caller]
-    fn case(composer: &str, action: Action, approval: Option<ToolApproval>, input: &str) {
+    fn case(
+      input_idle: Duration,
+      action: Action,
+      approval: Option<ToolApproval>,
+      input: &str,
+      expected_idle: Duration,
+    ) {
       let mut state = State::new(Session::new(
         &Settings {
           directory: "foo".into(),
           model: "mock:local".parse().unwrap(),
-          prompt: Some(composer.into()),
+          prompt: None,
           yolo: false,
         },
         0,
@@ -512,6 +535,8 @@ mod tests {
         }),
       ));
 
+      state.input_idle = input_idle;
+
       state.run = Some(Run {
         approval: Some(request),
         ..Run::new(0)
@@ -520,6 +545,7 @@ mod tests {
       assert_eq!(state.handle_action(action), []);
       assert_eq!(response_receiver.try_recv().ok(), approval);
       assert_eq!(state.composer.input_text(), input);
+      assert_eq!(state.input_idle, expected_idle);
     }
 
     fn edit(character: char, ctrl: bool, alt: bool) -> Action {
@@ -531,26 +557,68 @@ mod tests {
       })
     }
 
+    let shown = Duration::from_secs(1);
+    let hidden = Duration::from_millis(999);
+
+    for (action, approval) in [
+      (edit('y', false, false), Some(ToolApproval::Approved)),
+      (edit('Y', false, false), Some(ToolApproval::Approved)),
+      (edit('n', false, false), Some(ToolApproval::Denied)),
+      (edit('N', false, false), Some(ToolApproval::Denied)),
+      (Action::Interrupt, Some(ToolApproval::Denied)),
+      (edit('x', false, false), None),
+      (edit('y', true, false), None),
+      (edit('n', false, true), None),
+      (Action::Paste("foo".into()), None),
+    ] {
+      case(shown, action, approval, "", shown);
+    }
+
+    case(hidden, edit('y', false, false), None, "y", Duration::ZERO);
     case(
-      "",
-      edit('y', false, false),
-      Some(ToolApproval::Approved),
-      "",
+      hidden,
+      Action::Paste("foo".into()),
+      None,
+      "foo",
+      Duration::ZERO,
     );
-    case(
-      "",
-      edit('Y', false, false),
-      Some(ToolApproval::Approved),
-      "",
-    );
-    case("", edit('n', false, false), Some(ToolApproval::Denied), "");
-    case("", edit('N', false, false), Some(ToolApproval::Denied), "");
-    case("", Action::Interrupt, Some(ToolApproval::Denied), "");
-    case("", edit('x', false, false), None, "x");
-    case("", edit('y', true, false), None, "");
-    case("", edit('n', false, true), None, "");
-    case("", Action::Paste("foo".into()), None, "foo");
-    case("foo", edit('y', false, false), None, "fooy");
+  }
+
+  #[test]
+  fn approval_shown_after_input_idle() {
+    let mut state = State::new(Session::new(
+      &Settings {
+        directory: "foo".into(),
+        model: "mock:local".parse().unwrap(),
+        prompt: None,
+        yolo: false,
+      },
+      0,
+    ));
+
+    let (request, _response_receiver) = ApprovalRequest::new(ToolInvocation::new(
+      "foo",
+      ToolInvocationKind::Command(CommandTool {
+        command: "bar".into(),
+        cwd: None,
+        timeout_seconds: None,
+      }),
+    ));
+
+    state.input_idle = Duration::ZERO;
+
+    state.run = Some(Run {
+      approval: Some(request),
+      ..Run::new(0)
+    });
+
+    state.handle_event(Event::Tick(Duration::from_millis(999)));
+
+    assert!(state.approval().is_none());
+
+    state.handle_event(Event::Tick(Duration::from_millis(1)));
+
+    assert!(state.approval().is_some());
   }
 
   #[tokio::test]

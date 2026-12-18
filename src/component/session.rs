@@ -23,20 +23,14 @@ impl Component for SessionComponent<'_> {
       })
       .push(QueuedInputsComponent {
         inputs: &state.queued_inputs,
-      })
-      .push(
-        state
-          .run
-          .as_ref()
-          .and_then(|run| run.approval.as_ref())
-          .map(|request| ApprovalPromptComponent {
-            answerable: state.composer.is_empty(),
-            request,
-          }),
-      )
-      .push(ComposerComponent {
-        composer: &state.composer,
       });
+
+    let stack = match state.approval() {
+      Some(request) => stack.push(ApprovalPromptComponent { request }),
+      None => stack.push(ComposerComponent {
+        composer: &state.composer,
+      }),
+    };
 
     StackComponent::default()
       .push(LineComponent::blank())
