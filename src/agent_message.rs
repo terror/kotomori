@@ -12,9 +12,7 @@ impl AgentMessage {
       .content
       .iter()
       .filter_map(|content| match content {
-        AssistantContent::Text(text) if !text.text.is_empty() => {
-          Some(text.text.as_str())
-        }
+        AssistantContent::Text(text) if !text.text.is_empty() => Some(text.text.as_str()),
         _ => None,
       })
       .collect::<Vec<_>>()

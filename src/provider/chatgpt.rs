@@ -48,9 +48,7 @@ pub(super) fn build(model: &Model) -> Result<Arc<dyn Provider>> {
   } else {
     env::var_os("XDG_CONFIG_HOME")
       .map(PathBuf::from)
-      .or_else(|| {
-        env::var_os("HOME").map(|path| PathBuf::from(path).join(".config"))
-      })
+      .or_else(|| env::var_os("HOME").map(|path| PathBuf::from(path).join(".config")))
   };
 
   let device_code_notifier = DeviceCodeNotifier::new("ChatGPT");

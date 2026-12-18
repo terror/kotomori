@@ -12,10 +12,7 @@ impl Component for QueuedInputsComponent<'_> {
       .extend(self.inputs.iter().map(|input| {
         StackComponent::default()
           .push(LineComponent::from([Span::styled("Queued", Style::Muted)]))
-          .push(
-            LinesComponent::raw(input.split('\n'))
-              .gutter(Span::styled("│ ", Style::Accent)),
-          )
+          .push(LinesComponent::raw(input.split('\n')).gutter(Span::styled("│ ", Style::Accent)))
       }))
       .render(width)
   }

@@ -32,12 +32,8 @@ impl Renderer {
 }
 
 impl<W: Write> Renderer<W> {
-  pub(crate) fn draw(
-    &mut self,
-    render: impl FnOnce(Dimensions) -> Vec<LineComponent>,
-  ) -> Result {
-    let (width, height) =
-      crossterm_terminal::size().context("failed to read terminal size")?;
+  pub(crate) fn draw(&mut self, render: impl FnOnce(Dimensions) -> Vec<LineComponent>) -> Result {
+    let (width, height) = crossterm_terminal::size().context("failed to read terminal size")?;
 
     let dimensions = Dimensions {
       height: usize::from(height),

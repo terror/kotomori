@@ -19,58 +19,50 @@ impl Provider for Mock {
             return Ok(
               vec![
                 AssistantContent::text("baz"),
-                AssistantContent::ToolCall(
-                  ::rig::message::ToolCall::from_wire(
-                    "foo",
-                    ToolFunction {
-                      arguments: serde_json::json!({
-                        "command": "echo bar",
-                      }),
-                      name: ToolName::new("command")?,
-                    },
-                  ),
-                ),
+                AssistantContent::ToolCall(::rig::message::ToolCall::from_wire(
+                  "foo",
+                  ToolFunction {
+                    arguments: serde_json::json!({
+                      "command": "echo bar",
+                    }),
+                    name: ToolName::new("command")?,
+                  },
+                )),
                 AssistantContent::text("qux"),
               ]
               .into(),
             );
           }
         }
-        "command-output" if request.messages.len() == 1 => {
-          AssistantContent::tool_call(
-            "foo",
-            ToolName::new("command")?,
-            serde_json::json!({
-              "command": if cfg!(windows) { "type foo" } else { "cat foo" },
-            }),
-          )
-        }
-        "empty-reasoning" => AssistantContent::reasoning("mock", ""),
-        "encrypted-reasoning" => AssistantContent::Reasoning(
-          Reasoning::encrypted("bar").sealed("mock"),
+        "command-output" if request.messages.len() == 1 => AssistantContent::tool_call(
+          "foo",
+          ToolName::new("command")?,
+          serde_json::json!({
+            "command": if cfg!(windows) { "type foo" } else { "cat foo" },
+          }),
         ),
+        "empty-reasoning" => AssistantContent::reasoning("mock", ""),
+        "encrypted-reasoning" => {
+          AssistantContent::Reasoning(Reasoning::encrypted("bar").sealed("mock"))
+        }
         "error" if request.messages.len() == 1 => {
           bail!("foo\nbar");
         }
-        "escaped-command" if request.messages.len() == 1 => {
-          AssistantContent::tool_call(
-            "foo",
-            ToolName::new("command")?,
-            serde_json::json!({
-              "command": "echo foo\r\x1b[2J\n? y approve",
-            }),
-          )
-        }
-        "failed-command" if request.messages.len() == 1 => {
-          AssistantContent::tool_call(
-            "foo",
-            ToolName::new("command")?,
-            serde_json::json!({
-              "command": "echo bar&&echo baz>&2&&exit 1",
-              "cwd": "foo",
-            }),
-          )
-        }
+        "escaped-command" if request.messages.len() == 1 => AssistantContent::tool_call(
+          "foo",
+          ToolName::new("command")?,
+          serde_json::json!({
+            "command": "echo foo\r\x1b[2J\n? y approve",
+          }),
+        ),
+        "failed-command" if request.messages.len() == 1 => AssistantContent::tool_call(
+          "foo",
+          ToolName::new("command")?,
+          serde_json::json!({
+            "command": "echo bar&&echo baz>&2&&exit 1",
+            "cwd": "foo",
+          }),
+        ),
         "malformed-tool-arguments" if request.messages.len() == 1 => {
           let content = vec![
             AssistantContent::tool_call(
@@ -87,15 +79,18 @@ impl Provider for Mock {
             )),
           ];
 
-          sink.update_many(content.iter().cloned().enumerate().map(
-            |(index, content)| MessageUpdate::Content { index, content },
-          ))?;
+          sink.update_many(
+            content
+              .iter()
+              .cloned()
+              .enumerate()
+              .map(|(index, content)| MessageUpdate::Content { index, content }),
+          )?;
 
           return Ok(content.into());
         }
         "reasoning" => {
-          let mut reasoning =
-            Reasoning::new_with_signature("bar\nbaz", Some("foo".into()));
+          let mut reasoning = Reasoning::new_with_signature("bar\nbaz", Some("foo".into()));
 
           reasoning.content.extend([
             ReasoningContent::Summary("qux".into()),

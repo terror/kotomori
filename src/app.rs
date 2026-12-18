@@ -29,8 +29,7 @@ impl App {
   fn handle_effect(&mut self, effect: Effect) -> Result {
     match effect {
       Effect::CopyToClipboard(text) => {
-        let result =
-          self.clipboard.copy(text).map_err(|error| error.to_string());
+        let result = self.clipboard.copy(text).map_err(|error| error.to_string());
 
         self.handle_event(Event::ClipboardCopied(result))?;
       }
@@ -74,9 +73,7 @@ impl App {
         }
 
         let result = now()
-          .and_then(|updated_at| {
-            self.database.save_session(session, updated_at)
-          })
+          .and_then(|updated_at| self.database.save_session(session, updated_at))
           .map_err(|error| error.to_string());
 
         self.handle_event(Event::SessionSaved(result))?;
@@ -152,8 +149,7 @@ impl App {
   pub(crate) fn new(database: Database, settings: &Settings) -> Result<Self> {
     let (event_sender, event_receiver) = mpsc::unbounded_channel();
 
-    let screen =
-      Screen::Session(Box::new(State::new(Session::new(settings, now()?))));
+    let screen = Screen::Session(Box::new(State::new(Session::new(settings, now()?))));
 
     Ok(Self {
       agent: screen.agent(event_sender.clone())?,

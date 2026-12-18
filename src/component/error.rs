@@ -13,10 +13,7 @@ impl Component for ErrorComponent<'_> {
         Span::raw(" "),
         Span::raw("Error"),
       ]))
-      .push(
-        LinesComponent::raw(self.error.lines())
-          .gutter(Span::styled("  │ ", Style::Muted)),
-      )
+      .push(LinesComponent::raw(self.error.lines()).gutter(Span::styled("  │ ", Style::Muted)))
       .render(width)
   }
 }
@@ -35,14 +32,8 @@ mod tests {
           Span::raw(" "),
           Span::raw("Error"),
         ]),
-        LineComponent::from([
-          Span::styled("  │ ", Style::Muted),
-          Span::raw("foob"),
-        ]),
-        LineComponent::from([
-          Span::styled("  │ ", Style::Muted),
-          Span::raw("ar"),
-        ]),
+        LineComponent::from([Span::styled("  │ ", Style::Muted), Span::raw("foob"),]),
+        LineComponent::from([Span::styled("  │ ", Style::Muted), Span::raw("ar"),]),
       ]
     );
   }

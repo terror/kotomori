@@ -22,8 +22,7 @@ impl Component for ToolInvocationComponent<'_> {
 
     let gutter = LineComponent::styled("  │ ", Style::Muted);
 
-    let output_width =
-      width.saturating_sub(u16::try_from(gutter.width()).unwrap_or(u16::MAX));
+    let output_width = width.saturating_sub(u16::try_from(gutter.width()).unwrap_or(u16::MAX));
 
     let mut details = self.invocation.kind.details();
 
@@ -109,9 +108,12 @@ mod tests {
           Span::styled("●", Style::Success),
           Span::raw(" Ran bar"),
         ]))
-        .chain(expected.iter().cloned().map(|line| {
-          LineComponent::styled("  │ ", Style::Muted).append(line)
-        }))
+        .chain(
+          expected
+            .iter()
+            .cloned()
+            .map(|line| { LineComponent::styled("  │ ", Style::Muted).append(line) })
+        )
         .collect::<Vec<_>>(),
       );
     }
@@ -184,10 +186,7 @@ mod tests {
           Span::styled("cwd ", Style::Muted),
           Span::raw("fo"),
         ]),
-        LineComponent::from([
-          Span::styled("  │ ", Style::Muted),
-          Span::raw("obar"),
-        ]),
+        LineComponent::from([Span::styled("  │ ", Style::Muted), Span::raw("obar"),]),
       ],
     );
   }

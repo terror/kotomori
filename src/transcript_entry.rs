@@ -17,9 +17,7 @@ impl TranscriptEntry {
   pub(crate) fn message(&self) -> Option<&Message> {
     match self {
       Self::Message(message) => Some(message),
-      Self::Draft(_) | Self::Error(_) | Self::Interrupted | Self::Notice(_) => {
-        None
-      }
+      Self::Draft(_) | Self::Error(_) | Self::Interrupted | Self::Notice(_) => None,
     }
   }
 }

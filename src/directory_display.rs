@@ -45,11 +45,7 @@ mod tests {
   #[test]
   fn cleans_before_matching_home() {
     assert_eq!(
-      DirectoryDisplay::with_home(
-        Path::new("/foo/bar/../baz"),
-        Some("/foo".into()),
-      )
-      .to_string(),
+      DirectoryDisplay::with_home(Path::new("/foo/bar/../baz"), Some("/foo".into()),).to_string(),
       Path::new("~").join("baz").display().to_string(),
     );
   }
@@ -73,8 +69,7 @@ mod tests {
   #[test]
   fn displays_child_of_home_with_tilde() {
     assert_eq!(
-      DirectoryDisplay::with_home(Path::new("/foo/bar"), Some("/foo".into()))
-        .to_string(),
+      DirectoryDisplay::with_home(Path::new("/foo/bar"), Some("/foo".into())).to_string(),
       Path::new("~").join("bar").display().to_string(),
     );
   }
@@ -82,8 +77,7 @@ mod tests {
   #[test]
   fn displays_home_as_tilde() {
     assert_eq!(
-      DirectoryDisplay::with_home(Path::new("/foo"), Some("/foo".into()))
-        .to_string(),
+      DirectoryDisplay::with_home(Path::new("/foo"), Some("/foo".into())).to_string(),
       "~",
     );
   }
@@ -91,8 +85,7 @@ mod tests {
   #[test]
   fn displays_path_outside_home() {
     assert_eq!(
-      DirectoryDisplay::with_home(Path::new("/bar"), Some("/foo".into()))
-        .to_string(),
+      DirectoryDisplay::with_home(Path::new("/bar"), Some("/foo".into())).to_string(),
       Path::new("/bar").clean().display().to_string(),
     );
   }

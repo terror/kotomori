@@ -23,14 +23,12 @@ mod transcript;
 mod view;
 
 pub(crate) use {
-  approval_prompt::ApprovalPromptComponent, composer::ComposerComponent,
-  error::ErrorComponent, footer::FooterComponent, gutter::GutterComponent,
-  header::HeaderComponent, hint::HintComponent, line::LineComponent,
-  lines::LinesComponent, list::ListComponent, markdown::MarkdownComponent,
+  approval_prompt::ApprovalPromptComponent, composer::ComposerComponent, error::ErrorComponent,
+  footer::FooterComponent, gutter::GutterComponent, header::HeaderComponent, hint::HintComponent,
+  line::LineComponent, lines::LinesComponent, list::ListComponent, markdown::MarkdownComponent,
   padding::PaddingComponent, queued_inputs::QueuedInputsComponent,
-  resume_picker::ResumePickerComponent, scroll::ScrollComponent,
-  session::SessionComponent, stack::StackComponent,
-  text_field::TextFieldComponent, tool_invocation::ToolInvocationComponent,
+  resume_picker::ResumePickerComponent, scroll::ScrollComponent, session::SessionComponent,
+  stack::StackComponent, text_field::TextFieldComponent, tool_invocation::ToolInvocationComponent,
   transcript::TranscriptComponent, view::ViewComponent,
 };
 

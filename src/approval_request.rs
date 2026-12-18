@@ -6,9 +6,7 @@ pub(crate) struct ApprovalRequest {
 }
 
 impl ApprovalRequest {
-  pub(crate) fn new(
-    invocation: ToolInvocation,
-  ) -> (Self, oneshot::Receiver<ToolApproval>) {
+  pub(crate) fn new(invocation: ToolInvocation) -> (Self, oneshot::Receiver<ToolApproval>) {
     let (response_sender, response_receiver) = oneshot::channel();
 
     (

@@ -110,9 +110,9 @@ impl Running {
   }
 
   fn expect_exit(&mut self, code: u32, timeout: Duration) -> Result {
-    let status = self.wait_for_exit(timeout)?.with_context(|| {
-      format!("timed out waiting for exit\n{}", self.screen())
-    })?;
+    let status = self
+      .wait_for_exit(timeout)?
+      .with_context(|| format!("timed out waiting for exit\n{}", self.screen()))?;
 
     ensure!(
       status.exit_code() == code,
@@ -124,11 +124,7 @@ impl Running {
     Ok(())
   }
 
-  fn expect_screen_contains(
-    &mut self,
-    text: &str,
-    timeout: Duration,
-  ) -> Result {
+  fn expect_screen_contains(&mut self, text: &str, timeout: Duration) -> Result {
     self
       .wait_until(timeout, |running| running.screen().contains(text))
       .with_context(|| {
@@ -139,11 +135,7 @@ impl Running {
       })
   }
 
-  fn expect_screen_excludes(
-    &mut self,
-    text: &str,
-    timeout: Duration,
-  ) -> Result {
+  fn expect_screen_excludes(&mut self, text: &str, timeout: Duration) -> Result {
     self
       .wait_until(timeout, |running| !running.screen().contains(text))
       .with_context(|| {
@@ -180,9 +172,9 @@ impl Running {
 
     self.write(b"\x03")?;
 
-    let status = self.wait_for_exit(EXPECT_TIMEOUT)?.with_context(|| {
-      format!("timed out waiting for quit\n{}", self.screen())
-    })?;
+    let status = self
+      .wait_for_exit(EXPECT_TIMEOUT)?
+      .with_context(|| format!("timed out waiting for quit\n{}", self.screen()))?;
 
     if !status.success() {
       bail!("unexpected exit status: {status}");
@@ -298,10 +290,7 @@ impl Running {
     })
   }
 
-  fn wait_for_exit(
-    &mut self,
-    timeout: Duration,
-  ) -> Result<Option<portable_pty::ExitStatus>> {
+  fn wait_for_exit(&mut self, timeout: Duration) -> Result<Option<portable_pty::ExitStatus>> {
     let deadline = Instant::now() + timeout;
 
     loop {
@@ -311,8 +300,7 @@ impl Running {
         return Ok(Some(status));
       }
 
-      let Some(remaining) = deadline.checked_duration_since(Instant::now())
-      else {
+      let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
         return Ok(None);
       };
 
@@ -343,8 +331,7 @@ impl Running {
         bail!("process exited before expectation was met");
       }
 
-      let Some(remaining) = deadline.checked_duration_since(Instant::now())
-      else {
+      let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
         bail!("timed out");
       };
 
@@ -387,10 +374,7 @@ impl Test {
     self.arguments([argument])
   }
 
-  fn arguments(
-    mut self,
-    arguments: impl IntoIterator<Item = impl Into<String>>,
-  ) -> Self {
+  fn arguments(mut self, arguments: impl IntoIterator<Item = impl Into<String>>) -> Self {
     self.arguments.extend(arguments.into_iter().map(Into::into));
     self
   }
@@ -495,12 +479,8 @@ impl Test {
 
       let result = match step {
         Step::ExpectExit(code) => running.expect_exit(code, EXPECT_TIMEOUT),
-        Step::ExpectScreenContains(text) => {
-          running.expect_screen_contains(&text, EXPECT_TIMEOUT)
-        }
-        Step::ExpectScreenExcludes(text) => {
-          running.expect_screen_excludes(&text, EXPECT_TIMEOUT)
-        }
+        Step::ExpectScreenContains(text) => running.expect_screen_contains(&text, EXPECT_TIMEOUT),
+        Step::ExpectScreenExcludes(text) => running.expect_screen_excludes(&text, EXPECT_TIMEOUT),
         Step::Paste(text) => {
           running.drain_available();
 
@@ -558,13 +538,11 @@ impl Test {
         )
       })??;
 
-    let stderr = str::from_utf8(&output.stderr).with_context(|| {
-      format!("invalid UTF-8 in stderr: {}", output.stderr.escape_ascii())
-    })?;
+    let stderr = str::from_utf8(&output.stderr)
+      .with_context(|| format!("invalid UTF-8 in stderr: {}", output.stderr.escape_ascii()))?;
 
-    let stdout = str::from_utf8(&output.stdout).with_context(|| {
-      format!("invalid UTF-8 in stdout: {}", output.stdout.escape_ascii())
-    })?;
+    let stdout = str::from_utf8(&output.stdout)
+      .with_context(|| format!("invalid UTF-8 in stdout: {}", output.stdout.escape_ascii()))?;
 
     ensure!(
       output.status.code() == Some(expected),
@@ -635,9 +613,7 @@ impl Test {
             "step {}: input is not allowed after an exit expectation",
             index + 1
           ),
-          Step::ExpectScreenContains(_)
-          | Step::ExpectScreenExcludes(_)
-          | Step::Wait(_) => {}
+          Step::ExpectScreenContains(_) | Step::ExpectScreenExcludes(_) | Step::Wait(_) => {}
         }
       }
     }

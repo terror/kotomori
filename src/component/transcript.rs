@@ -20,19 +20,14 @@ impl<'a> TranscriptComponent<'a> {
       .push(self.agent_content(TranscriptBlock::draft(&run.message, &[])));
 
     match run.activity {
-      AgentActivity::Reasoning | AgentActivity::Waiting => {
-        stack.push(LineComponent::from([
-          Span::styled(
-            Self::FRAMES[run.frame % Self::FRAMES.len()],
-            Style::Accent,
-          ),
-          Span::styled(" Working...", Style::Secondary),
-          Span::styled(
-            format!(" ({} • Esc to interrupt)", run.elapsed.format()),
-            Style::Muted,
-          ),
-        ]))
-      }
+      AgentActivity::Reasoning | AgentActivity::Waiting => stack.push(LineComponent::from([
+        Span::styled(Self::FRAMES[run.frame % Self::FRAMES.len()], Style::Accent),
+        Span::styled(" Working...", Style::Secondary),
+        Span::styled(
+          format!(" ({} • Esc to interrupt)", run.elapsed.format()),
+          Style::Muted,
+        ),
+      ])),
       AgentActivity::Streaming => stack,
     }
   }
@@ -41,42 +36,35 @@ impl<'a> TranscriptComponent<'a> {
     &self,
     blocks: impl IntoIterator<Item = TranscriptBlock<'a>>,
   ) -> StackComponent<'a> {
-    blocks
-      .into_iter()
-      .fold(
-        StackComponent::default().gap(1),
-        |stack, block| match block {
-          TranscriptBlock::Markdown(text) => {
-            stack.push(MarkdownComponent { text })
+    blocks.into_iter().fold(
+      StackComponent::default().gap(1),
+      |stack, block| match block {
+        TranscriptBlock::Markdown(text) => stack.push(MarkdownComponent { text }),
+        TranscriptBlock::Raw(text) => stack.push(LineComponent::raw(text)),
+        TranscriptBlock::Reasoning(reasoning) => {
+          if reasoning.is_empty() {
+            return stack;
           }
-          TranscriptBlock::Raw(text) => stack.push(LineComponent::raw(text)),
-          TranscriptBlock::Reasoning(reasoning) => {
-            if reasoning.is_empty() {
-              return stack;
-            }
 
-            let component =
-              StackComponent::default().push(LineComponent::from([
-                Span::styled("Thinking...", Style::Muted),
-              ]));
+          let component = StackComponent::default().push(LineComponent::from([Span::styled(
+            "Thinking...",
+            Style::Muted,
+          )]));
 
-            stack.push(if self.reasoning_expanded {
-              component.push(
-                LinesComponent::raw(reasoning.lines())
-                  .gutter(Span::styled("  │ ", Style::Muted)),
-              )
-            } else {
-              component
-            })
-          }
-          TranscriptBlock::Tool { invocation, result } => {
-            stack.push(ToolInvocationComponent {
-              invocation: *invocation,
-              result,
-            })
-          }
-        },
-      )
+          stack.push(if self.reasoning_expanded {
+            component.push(
+              LinesComponent::raw(reasoning.lines()).gutter(Span::styled("  │ ", Style::Muted)),
+            )
+          } else {
+            component
+          })
+        }
+        TranscriptBlock::Tool { invocation, result } => stack.push(ToolInvocationComponent {
+          invocation: *invocation,
+          result,
+        }),
+      },
+    )
   }
 
   fn entries(&self) -> StackComponent<'a> {
@@ -95,46 +83,41 @@ impl<'a> TranscriptComponent<'a> {
       .fold(
         (StackComponent::default().gap(1), 0),
         |(stack, index), entries| {
-          let group = entries.iter().enumerate().fold(
-            StackComponent::default(),
-            |stack, (offset, entry)| match entry {
-              TranscriptEntry::Draft(buffer) => {
-                stack.push(self.agent_content(TranscriptBlock::draft(
-                  buffer,
-                  &self.state.entries[index + offset + 1..],
-                )))
-              }
-              TranscriptEntry::Error(error) => {
-                stack.push(ErrorComponent { error })
-              }
-              TranscriptEntry::Interrupted => {
-                stack.push(LineComponent::from([Span::styled(
-                  "■ Conversation interrupted, tell the model what to do differently.",
-                  Style::Danger,
-                )]))
-              }
-              TranscriptEntry::Message(Message::Agent(message)) => {
-                stack.push(self.agent_content(TranscriptBlock::content(
-                  &message.content,
-                  &self.state.entries[index + offset + 1..],
-                )))
-              }
-              TranscriptEntry::Message(Message::User(content)) => {
-                content.iter().filter_map(UserMessageContent::text).fold(
-                  stack,
-                  |stack, text| {
-                    stack.push(
-                      LinesComponent::raw(text.split('\n'))
-                        .gutter(Span::styled("│ ", Style::Accent)),
-                    )
-                  },
-                )
-              }
-              TranscriptEntry::Notice(notice) => {
-                stack.push(LinesComponent::raw(notice.lines()))
-              }
-            },
-          );
+          let group =
+            entries
+              .iter()
+              .enumerate()
+              .fold(
+                StackComponent::default(),
+                |stack, (offset, entry)| match entry {
+                  TranscriptEntry::Draft(buffer) => stack.push(self.agent_content(
+                    TranscriptBlock::draft(buffer, &self.state.entries[index + offset + 1..]),
+                  )),
+                  TranscriptEntry::Error(error) => stack.push(ErrorComponent { error }),
+                  TranscriptEntry::Interrupted => stack.push(LineComponent::from([Span::styled(
+                    "■ Conversation interrupted, tell the model what to do differently.",
+                    Style::Danger,
+                  )])),
+                  TranscriptEntry::Message(Message::Agent(message)) => {
+                    stack.push(self.agent_content(TranscriptBlock::content(
+                      &message.content,
+                      &self.state.entries[index + offset + 1..],
+                    )))
+                  }
+                  TranscriptEntry::Message(Message::User(content)) => content
+                    .iter()
+                    .filter_map(UserMessageContent::text)
+                    .fold(stack, |stack, text| {
+                      stack.push(
+                        LinesComponent::raw(text.split('\n'))
+                          .gutter(Span::styled("│ ", Style::Accent)),
+                      )
+                    }),
+                  TranscriptEntry::Notice(notice) => {
+                    stack.push(LinesComponent::raw(notice.lines()))
+                  }
+                },
+              );
 
           (stack.push(group), index + entries.len())
         },
@@ -157,10 +140,9 @@ mod tests {
   fn render_active_activity_is_separated_from_user_entry() {
     let run = Run::new(0);
 
-    let transcript =
-      Transcript::new(vec![TranscriptEntry::Message(Message::User(vec![
-        UserMessageContent::Text("foo".into()),
-      ]))]);
+    let transcript = Transcript::new(vec![TranscriptEntry::Message(Message::User(vec![
+      UserMessageContent::Text("foo".into()),
+    ]))]);
 
     assert_eq!(
       TranscriptComponent {
@@ -170,10 +152,7 @@ mod tests {
       }
       .render(80),
       [
-        LineComponent::from([
-          Span::styled("│ ", Style::Accent),
-          Span::raw("foo"),
-        ]),
+        LineComponent::from([Span::styled("│ ", Style::Accent), Span::raw("foo"),]),
         LineComponent::blank(),
         LineComponent::from([
           Span::styled("✦", Style::Accent),
@@ -243,9 +222,7 @@ mod tests {
 
       for entry in [
         TranscriptEntry::Draft(run.message),
-        TranscriptEntry::Message(Message::Agent(
-          vec![AssistantContent::text(text)].into(),
-        )),
+        TranscriptEntry::Message(Message::Agent(vec![AssistantContent::text(text)].into())),
       ] {
         assert_eq!(
           TranscriptComponent {
@@ -269,9 +246,7 @@ mod tests {
 
   #[test]
   fn render_notice_entry_handles_multiline_content() {
-    let transcript = Transcript::new(vec![TranscriptEntry::Notice(
-      "\nfoo\n\n\nbar\n\n".into(),
-    )]);
+    let transcript = Transcript::new(vec![TranscriptEntry::Notice("\nfoo\n\n\nbar\n\n".into())]);
 
     assert_eq!(
       TranscriptComponent {
@@ -307,22 +282,18 @@ mod tests {
         UserMessageContent::Text("foo".into()),
         UserMessageContent::Text("bar".into()),
       ])),
-      TranscriptEntry::Message(Message::User(vec![UserMessageContent::Text(
-        "baz".into(),
-      )])),
+      TranscriptEntry::Message(Message::User(vec![UserMessageContent::Text("baz".into())])),
       TranscriptEntry::Message(Message::Agent(
         vec![AssistantContent::ToolCall(invocation.protocol.clone())].into(),
       )),
-      TranscriptEntry::Message(Message::User(vec![
-        UserMessageContent::ToolResult {
-          call: invocation.protocol.id.clone(),
-          name: invocation.protocol.function.name.clone(),
-          result: ToolResult {
-            outcome: ToolOutcome::Success,
-            ..Default::default()
-          },
+      TranscriptEntry::Message(Message::User(vec![UserMessageContent::ToolResult {
+        call: invocation.protocol.id.clone(),
+        name: invocation.protocol.function.name.clone(),
+        result: ToolResult {
+          outcome: ToolOutcome::Success,
+          ..Default::default()
         },
-      ])),
+      }])),
     ]);
 
     assert_eq!(
@@ -333,18 +304,9 @@ mod tests {
       }
       .render(80),
       [
-        LineComponent::from([
-          Span::styled("│ ", Style::Accent),
-          Span::raw("foo"),
-        ]),
-        LineComponent::from([
-          Span::styled("│ ", Style::Accent),
-          Span::raw("bar"),
-        ]),
-        LineComponent::from([
-          Span::styled("│ ", Style::Accent),
-          Span::raw("baz"),
-        ]),
+        LineComponent::from([Span::styled("│ ", Style::Accent), Span::raw("foo"),]),
+        LineComponent::from([Span::styled("│ ", Style::Accent), Span::raw("bar"),]),
+        LineComponent::from([Span::styled("│ ", Style::Accent), Span::raw("baz"),]),
         LineComponent::blank(),
         LineComponent::from([
           Span::styled("●", Style::Success),
@@ -366,9 +328,7 @@ mod tests {
       }),
     );
 
-    let message = Message::Agent(
-      vec![AssistantContent::ToolCall(invocation.protocol)].into(),
-    );
+    let message = Message::Agent(vec![AssistantContent::ToolCall(invocation.protocol)].into());
 
     let transcript = Transcript::new(vec![
       TranscriptEntry::Message(message.clone()),
@@ -415,19 +375,18 @@ mod tests {
 
   #[test]
   fn render_unknown_tool() {
-    let transcript =
-      Transcript::new(vec![TranscriptEntry::Message(Message::Agent(
-        vec![AssistantContent::ToolCall(
-          ::rig::message::ToolCall::from_wire(
-            "foo",
-            ToolFunction {
-              arguments: serde_json::json!({"bar": "baz"}),
-              name: ToolName::new("foo").unwrap(),
-            },
-          ),
-        )]
-        .into(),
-      ))]);
+    let transcript = Transcript::new(vec![TranscriptEntry::Message(Message::Agent(
+      vec![AssistantContent::ToolCall(
+        ::rig::message::ToolCall::from_wire(
+          "foo",
+          ToolFunction {
+            arguments: serde_json::json!({"bar": "baz"}),
+            name: ToolName::new("foo").unwrap(),
+          },
+        ),
+      )]
+      .into(),
+    ))]);
 
     assert_eq!(
       TranscriptComponent {

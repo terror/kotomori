@@ -27,51 +27,39 @@ impl<'a> TranscriptBlock<'a> {
   ) -> impl Iterator<Item = Self> {
     buffer.preview().filter_map(move |block| match block {
       MessageDraft::Content(content) => Self::from_content(content, following),
-      MessageDraft::Reasoning(reasoning) => {
-        Some(Self::Reasoning(Cow::Borrowed(reasoning)))
-      }
+      MessageDraft::Reasoning(reasoning) => Some(Self::Reasoning(Cow::Borrowed(reasoning))),
     })
   }
 
-  fn from_content(
-    content: &'a AssistantContent,
-    following: &'a [TranscriptEntry],
-  ) -> Option<Self> {
+  fn from_content(content: &'a AssistantContent, following: &'a [TranscriptEntry]) -> Option<Self> {
     match content {
-      AssistantContent::Reasoning(reasoning) => {
-        Some(Self::Reasoning(Cow::Owned(reasoning.text())))
-      }
+      AssistantContent::Reasoning(reasoning) => Some(Self::Reasoning(Cow::Owned(reasoning.text()))),
       AssistantContent::Text(text) => Some(Self::Markdown(&text.text)),
-      AssistantContent::ToolCall(call) => {
-        Some(match ToolInvocationKind::decode(call.clone()) {
-          Ok(invocation) => Self::Tool {
-            invocation: Box::new(invocation),
-            result: following
-              .iter()
-              .map_while(|entry| match entry {
-                TranscriptEntry::Draft(_)
-                | TranscriptEntry::Message(Message::Agent(_)) => None,
-                TranscriptEntry::Message(Message::User(content)) => {
-                  Some(content.as_slice())
-                }
-                TranscriptEntry::Error(_)
-                | TranscriptEntry::Interrupted
-                | TranscriptEntry::Notice(_) => Some(&[]),
-              })
-              .flatten()
-              .find_map(|content| match content {
-                UserMessageContent::ToolResult {
-                  call: id, result, ..
-                } if *id == call.id => Some(result),
-                _ => None,
-              }),
-          },
-          Err(_) => Self::Raw(format!(
-            "{} {}",
-            call.function.name, call.function.arguments
-          )),
-        })
-      }
+      AssistantContent::ToolCall(call) => Some(match ToolInvocationKind::decode(call.clone()) {
+        Ok(invocation) => Self::Tool {
+          invocation: Box::new(invocation),
+          result: following
+            .iter()
+            .map_while(|entry| match entry {
+              TranscriptEntry::Draft(_) | TranscriptEntry::Message(Message::Agent(_)) => None,
+              TranscriptEntry::Message(Message::User(content)) => Some(content.as_slice()),
+              TranscriptEntry::Error(_)
+              | TranscriptEntry::Interrupted
+              | TranscriptEntry::Notice(_) => Some(&[]),
+            })
+            .flatten()
+            .find_map(|content| match content {
+              UserMessageContent::ToolResult {
+                call: id, result, ..
+              } if *id == call.id => Some(result),
+              _ => None,
+            }),
+        },
+        Err(_) => Self::Raw(format!(
+          "{} {}",
+          call.function.name, call.function.arguments
+        )),
+      }),
       AssistantContent::Image(_) => None,
     }
   }
@@ -146,9 +134,7 @@ mod tests {
 
     case(
       &[
-        TranscriptEntry::Message(Message::User(vec![
-          UserMessageContent::Text("foo".into()),
-        ])),
+        TranscriptEntry::Message(Message::User(vec![UserMessageContent::Text("foo".into())])),
         TranscriptEntry::Error("foo".into()),
         TranscriptEntry::Notice("bar".into()),
         TranscriptEntry::Interrupted,
@@ -159,9 +145,7 @@ mod tests {
 
     for boundary in [
       TranscriptEntry::Draft(MessageBuffer::default()),
-      TranscriptEntry::Message(Message::Agent(
-        vec![AssistantContent::text("foo")].into(),
-      )),
+      TranscriptEntry::Message(Message::Agent(vec![AssistantContent::text("foo")].into())),
     ] {
       case(&[boundary, entry.clone()], None);
     }

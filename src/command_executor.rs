@@ -62,8 +62,7 @@ impl CommandExecutor {
         stderr,
       )
     } else {
-      let timeout =
-        format!("tool timed out after {} seconds", duration.as_secs());
+      let timeout = format!("tool timed out after {} seconds", duration.as_secs());
 
       (
         None,
@@ -106,11 +105,7 @@ impl CommandExecutor {
     output
   }
 
-  async fn read_pipe<R>(
-    self,
-    mut reader: R,
-    bytes: &mut Vec<u8>,
-  ) -> io::Result<()>
+  async fn read_pipe<R>(self, mut reader: R, bytes: &mut Vec<u8>) -> io::Result<()>
   where
     R: AsyncRead + Unpin,
   {
@@ -154,9 +149,7 @@ mod tests {
       ("/bin/sh", "-c")
     };
 
-    for (exit_status, outcome) in
-      [(0, ToolOutcome::Success), (1, ToolOutcome::Failure)]
-    {
+    for (exit_status, outcome) in [(0, ToolOutcome::Success), (1, ToolOutcome::Failure)] {
       let mut command = AsyncCommand::new(shell);
       command.arg(flag).arg(format!("exit {exit_status}"));
 

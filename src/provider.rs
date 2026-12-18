@@ -61,8 +61,7 @@ impl TryFrom<Model> for Arc<dyn Provider> {
         OpenAIConfig::from_env()?.client().chat(&model.name),
       )),
       provider => Ok(Rig::build(
-        ProviderRef::parse(&format!("{provider}:{}", model.name))?
-          .completion_model()?,
+        ProviderRef::parse(&format!("{provider}:{}", model.name))?.completion_model()?,
       )),
     }
   }

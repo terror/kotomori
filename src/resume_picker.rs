@@ -29,10 +29,7 @@ impl ResumePicker {
       .count()
   }
 
-  pub(crate) fn handle_action(
-    &mut self,
-    action: Action,
-  ) -> Option<ResumePickerAction> {
+  pub(crate) fn handle_action(&mut self, action: Action) -> Option<ResumePickerAction> {
     match action {
       Action::Edit(input) if input.key == Key::Backspace => {
         self.query.pop();

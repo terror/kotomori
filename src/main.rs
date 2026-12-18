@@ -21,13 +21,13 @@ use {
   crossterm::{
     cursor::{Hide, MoveDown, MoveTo, MoveToColumn, MoveUp},
     event::{
-      self as crossterm_event, EnableBracketedPaste, Event as CrosstermEvent,
-      KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
+      self as crossterm_event, EnableBracketedPaste, Event as CrosstermEvent, KeyCode, KeyEvent,
+      KeyEventKind, KeyModifiers,
     },
     queue,
     terminal::{
-      self as crossterm_terminal, BeginSynchronizedUpdate, Clear, ClearType,
-      EndSynchronizedUpdate, enable_raw_mode,
+      self as crossterm_terminal, BeginSynchronizedUpdate, Clear, ClearType, EndSynchronizedUpdate,
+      enable_raw_mode,
     },
   },
   database::Database,
@@ -62,13 +62,10 @@ use {
   resume_picker::ResumePicker,
   resume_picker_action::ResumePickerAction,
   rig::{
-    completion::{
-      AssistantContent, CompletionRequest, Message as RigMessage,
-      ToolDefinition,
-    },
+    completion::{AssistantContent, CompletionRequest, Message as RigMessage, ToolDefinition},
     message::{
-      CallId, Reasoning, ReasoningContent, Sealed, ToolFunction, ToolName,
-      ToolResultContent, UserContent,
+      CallId, Reasoning, ReasoningContent, Sealed, ToolFunction, ToolName, ToolResultContent,
+      UserContent,
     },
   },
   run::Run,

@@ -6,10 +6,7 @@ pub(crate) struct ResumePickerComponent<'a> {
 }
 
 impl ResumePickerComponent<'_> {
-  pub(crate) fn layout(
-    &mut self,
-    dimensions: Dimensions,
-  ) -> Vec<LineComponent> {
+  pub(crate) fn layout(&mut self, dimensions: Dimensions) -> Vec<LineComponent> {
     let picker = &mut *self.picker;
 
     let (mut header, gap) = if dimensions.height == 0 {

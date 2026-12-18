@@ -341,9 +341,7 @@ fn command_quit_interrupts_active_agent_and_saves_partial_output() -> Result {
       .submit("/quit")
       .expect_exit(0)
       .run()
-      .with_context(|| {
-        format!("command: {command:?}, submission key: {key:?}")
-      })?;
+      .with_context(|| format!("command: {command:?}, submission key: {key:?}"))?;
 
     Test::new()
       .cwd(workspace.path())

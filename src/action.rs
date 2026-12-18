@@ -17,22 +17,14 @@ pub(crate) enum Action {
 impl Action {
   pub(crate) fn from_key(key: &KeyEvent) -> Self {
     match key.code {
-      KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-        Self::Quit
-      }
-      KeyCode::Char('j') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-        Self::Edit(Input {
-          key: Key::Enter,
-          ..Default::default()
-        })
-      }
-      KeyCode::Char('t') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-        Self::ToggleReasoning
-      }
+      KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Self::Quit,
+      KeyCode::Char('j') if key.modifiers.contains(KeyModifiers::CONTROL) => Self::Edit(Input {
+        key: Key::Enter,
+        ..Default::default()
+      }),
+      KeyCode::Char('t') if key.modifiers.contains(KeyModifiers::CONTROL) => Self::ToggleReasoning,
       KeyCode::Esc => Self::Interrupt,
-      KeyCode::Enter if key.modifiers == KeyModifiers::ALT => {
-        Self::SubmitImmediately
-      }
+      KeyCode::Enter if key.modifiers == KeyModifiers::ALT => Self::SubmitImmediately,
       KeyCode::Enter if key.modifiers.is_empty() => Self::Submit,
       KeyCode::Tab => Self::CompleteCommand,
       KeyCode::Down => Self::SelectNext,

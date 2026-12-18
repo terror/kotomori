@@ -34,10 +34,7 @@ mod tests {
   fn composes_with_gutters_and_spacing() {
     let stack = StackComponent::default()
       .gap(1)
-      .push(
-        LinesComponent::raw(["foobar", ""])
-          .gutter(Span::styled("│ ", Style::Accent)),
-      )
+      .push(LinesComponent::raw(["foobar", ""]).gutter(Span::styled("│ ", Style::Accent)))
       .push(LineComponent::raw("baz"));
 
     assert_eq!(

@@ -63,9 +63,7 @@ mod tests {
     assert_eq!(
       events.try_recv(),
       Ok(Event::Agent {
-        event: AgentEvent::Notice(
-          "Sign in with foo: visit bar and enter code baz.".into()
-        ),
+        event: AgentEvent::Notice("Sign in with foo: visit bar and enter code baz.".into()),
         run_id: 1,
       })
     );

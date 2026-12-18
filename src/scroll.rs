@@ -6,12 +6,7 @@ pub(crate) struct Scroll {
 }
 
 impl Scroll {
-  pub(crate) fn update(
-    &mut self,
-    focus: Range<usize>,
-    height: usize,
-    rows: usize,
-  ) {
+  pub(crate) fn update(&mut self, focus: Range<usize>, height: usize, rows: usize) {
     if height == 0 {
       return;
     }
@@ -35,13 +30,7 @@ mod tests {
   #[test]
   fn follows_focus_and_clamps_after_resizing() {
     #[track_caller]
-    fn case(
-      scroll: &mut Scroll,
-      focus: Range<usize>,
-      height: usize,
-      rows: usize,
-      expected: usize,
-    ) {
+    fn case(scroll: &mut Scroll, focus: Range<usize>, height: usize, rows: usize, expected: usize) {
       scroll.update(focus, height, rows);
 
       assert_eq!(scroll.offset, expected);
