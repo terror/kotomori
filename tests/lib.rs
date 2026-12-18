@@ -1,5 +1,4 @@
 use {
-  anyhow::{Context, Error, bail, ensure},
   indoc::indoc,
   portable_pty::{CommandBuilder, PtySize, native_pty_system},
   rusqlite::Connection,
@@ -40,8 +39,6 @@ const SETTLE_INTERVAL: Duration = Duration::from_millis(200);
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(3);
 
 static PTY_OPEN_LOCK: Mutex<()> = Mutex::new(());
-
-type Result<T = (), E = Error> = std::result::Result<T, E>;
 
 #[derive(Clone, Copy, Debug)]
 enum Key {
@@ -109,78 +106,73 @@ impl Running {
     }
   }
 
-  fn expect_exit(&mut self, code: u32, timeout: Duration) -> Result {
-    let status = self
-      .wait_for_exit(timeout)?
-      .with_context(|| format!("timed out waiting for exit\n{}", self.screen()))?;
-
-    ensure!(
-      status.exit_code() == code,
-      "expected exit code {code}, got {}\n{}",
-      status.exit_code(),
-      self.screen(),
-    );
-
-    Ok(())
-  }
-
-  fn expect_screen_contains(&mut self, text: &str, timeout: Duration) -> Result {
-    self
-      .wait_until(timeout, |running| running.screen().contains(text))
-      .with_context(|| {
-        format!(
-          "timed out waiting for screen to contain `{text}`\n{}",
-          self.screen()
-        )
-      })
-  }
-
-  fn expect_screen_excludes(&mut self, text: &str, timeout: Duration) -> Result {
-    self
-      .wait_until(timeout, |running| !running.screen().contains(text))
-      .with_context(|| {
-        format!(
-          "timed out waiting for screen to exclude `{text}`\n{}",
-          self.screen()
-        )
-      })
-  }
-
-  fn poll_exit(&mut self) -> Result<Option<portable_pty::ExitStatus>> {
-    let status = match self.child.as_mut() {
-      Some(child) => child.try_wait()?,
-      None => None,
+  #[track_caller]
+  fn expect_exit(&mut self, code: u32, timeout: Duration) {
+    let Some(status) = self.wait_for_exit(timeout) else {
+      self.fail("timed out waiting for exit");
     };
+
+    if status.exit_code() != code {
+      self.fail(&format!(
+        "expected exit code {code}, got {}",
+        status.exit_code()
+      ));
+    }
+  }
+
+  #[track_caller]
+  fn expect_screen_contains(&mut self, text: &str, timeout: Duration) {
+    self.wait_until(timeout, &format!("contain `{text}`"), |running| {
+      running.screen().contains(text)
+    });
+  }
+
+  #[track_caller]
+  fn expect_screen_excludes(&mut self, text: &str, timeout: Duration) {
+    self.wait_until(timeout, &format!("exclude `{text}`"), |running| {
+      !running.screen().contains(text)
+    });
+  }
+
+  #[track_caller]
+  fn fail(&mut self, message: &str) -> ! {
+    let screen = self.screen();
+    panic!("{message}\n{screen}");
+  }
+
+  #[track_caller]
+  fn poll_exit(&mut self) -> Option<portable_pty::ExitStatus> {
+    let status = self
+      .child
+      .as_mut()
+      .and_then(|child| child.try_wait().unwrap());
 
     if status.is_some() {
       self.child.take();
     }
 
-    Ok(status)
+    status
   }
 
-  fn quit(&mut self) -> Result {
-    self.write(b"\x03")?;
+  #[track_caller]
+  fn quit(&mut self) {
+    self.write(b"\x03");
 
-    if let Some(status) = self.wait_for_exit(Duration::from_millis(500))? {
-      if status.success() {
-        return Ok(());
-      }
+    let status = if let Some(status) = self.wait_for_exit(Duration::from_millis(500)) {
+      status
+    } else {
+      self.write(b"\x03");
 
-      bail!("unexpected exit status: {status}");
-    }
+      let Some(status) = self.wait_for_exit(EXPECT_TIMEOUT) else {
+        self.fail("timed out waiting for quit");
+      };
 
-    self.write(b"\x03")?;
-
-    let status = self
-      .wait_for_exit(EXPECT_TIMEOUT)?
-      .with_context(|| format!("timed out waiting for quit\n{}", self.screen()))?;
+      status
+    };
 
     if !status.success() {
-      bail!("unexpected exit status: {status}");
+      self.fail(&format!("unexpected exit status: {status}"));
     }
-
-    Ok(())
   }
 
   fn read_thread(mut reader: Box<dyn Read + Send>) -> Receiver<Vec<u8>> {
@@ -206,19 +198,21 @@ impl Running {
     receiver
   }
 
-  fn resize(&mut self, rows: u16, cols: u16) -> Result {
+  #[track_caller]
+  fn resize(&mut self, rows: u16, cols: u16) {
     self.drain_available();
 
     self.parser.screen_mut().set_size(rows, cols);
 
-    self.master.resize(PtySize {
-      cols,
-      pixel_height: 0,
-      pixel_width: 0,
-      rows,
-    })?;
-
-    Ok(())
+    self
+      .master
+      .resize(PtySize {
+        cols,
+        pixel_height: 0,
+        pixel_width: 0,
+        rows,
+      })
+      .unwrap();
   }
 
   fn screen(&mut self) -> String {
@@ -238,18 +232,21 @@ impl Running {
     rows.join("\n")
   }
 
-  fn spawn(test: &Test) -> Result<Self> {
+  #[track_caller]
+  fn spawn(test: &Test) -> Self {
     let pty_system = native_pty_system();
 
     let pair = {
       let _guard = PTY_OPEN_LOCK.lock().unwrap();
 
-      pty_system.openpty(PtySize {
-        cols: SCREEN_COLS,
-        pixel_height: 0,
-        pixel_width: 0,
-        rows: SCREEN_ROWS,
-      })?
+      pty_system
+        .openpty(PtySize {
+          cols: SCREEN_COLS,
+          pixel_height: 0,
+          pixel_width: 0,
+          rows: SCREEN_ROWS,
+        })
+        .unwrap()
     };
 
     let mut command = CommandBuilder::new(env!("CARGO_BIN_EXE_kotomori"));
@@ -270,39 +267,38 @@ impl Running {
       command.env(key, value);
     }
 
-    let child = pair.slave.spawn_command(command)?;
+    let child = pair.slave.spawn_command(command).unwrap();
 
-    let output = Self::read_thread(pair.master.try_clone_reader()?);
+    let output = Self::read_thread(pair.master.try_clone_reader().unwrap());
 
-    let mut writer = pair.master.take_writer()?;
+    let mut writer = pair.master.take_writer().unwrap();
 
     if cfg!(windows) {
-      writer.write_all(b"\x1b[1;1R")?;
-      writer.flush()?;
+      writer.write_all(b"\x1b[1;1R").unwrap();
+      writer.flush().unwrap();
     }
 
-    Ok(Self {
+    Self {
       child: Some(child),
       master: pair.master,
       output,
       parser: vt100::Parser::new(SCREEN_ROWS, SCREEN_COLS, 0),
       writer,
-    })
+    }
   }
 
-  fn wait_for_exit(&mut self, timeout: Duration) -> Result<Option<portable_pty::ExitStatus>> {
+  #[track_caller]
+  fn wait_for_exit(&mut self, timeout: Duration) -> Option<portable_pty::ExitStatus> {
     let deadline = Instant::now() + timeout;
 
     loop {
       self.drain_available();
 
-      if let Some(status) = self.poll_exit()? {
-        return Ok(Some(status));
+      if let Some(status) = self.poll_exit() {
+        return Some(status);
       }
 
-      let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
-        return Ok(None);
-      };
+      let remaining = deadline.checked_duration_since(Instant::now())?;
 
       match self.output.recv_timeout(remaining.min(READ_INTERVAL)) {
         Ok(bytes) => self.parser.process(&bytes),
@@ -311,28 +307,30 @@ impl Running {
     }
   }
 
+  #[track_caller]
   fn wait_until(
     &mut self,
     timeout: Duration,
+    expectation: &str,
     mut predicate: impl FnMut(&mut Self) -> bool,
-  ) -> Result {
+  ) {
     let deadline = Instant::now() + timeout;
 
     loop {
       if predicate(self) {
-        return Ok(());
+        return;
       }
 
-      if self.poll_exit()?.is_some() {
+      if self.poll_exit().is_some() {
         if predicate(self) {
-          return Ok(());
+          return;
         }
 
-        bail!("process exited before expectation was met");
+        self.fail(&format!("process exited before screen could {expectation}"));
       }
 
       let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
-        bail!("timed out");
+        self.fail(&format!("timed out waiting for screen to {expectation}"));
       };
 
       match self.output.recv_timeout(remaining.min(READ_INTERVAL)) {
@@ -342,10 +340,10 @@ impl Running {
     }
   }
 
-  fn write(&mut self, bytes: &[u8]) -> Result {
-    self.writer.write_all(bytes)?;
-    self.writer.flush()?;
-    Ok(())
+  #[track_caller]
+  fn write(&mut self, bytes: &[u8]) {
+    self.writer.write_all(bytes).unwrap();
+    self.writer.flush().unwrap();
   }
 }
 
@@ -467,17 +465,16 @@ impl Test {
     self
   }
 
-  fn run(self) -> Result {
-    self.validate(Mode::Interactive)?;
+  #[track_caller]
+  fn run(self) {
+    self.validate(Mode::Interactive);
 
-    let mut running = Running::spawn(&self)?;
+    let mut running = Running::spawn(&self);
 
-    running.expect_screen_contains("kotomori", STARTUP_TIMEOUT)?;
+    running.expect_screen_contains("kotomori", STARTUP_TIMEOUT);
 
-    for (index, step) in self.steps.into_iter().enumerate() {
-      let context = format!("step {}: {step:?}", index + 1);
-
-      let result = match step {
+    for step in self.steps {
+      match step {
         Step::ExpectExit(code) => running.expect_exit(code, EXPECT_TIMEOUT),
         Step::ExpectScreenContains(text) => running.expect_screen_contains(&text, EXPECT_TIMEOUT),
         Step::ExpectScreenExcludes(text) => running.expect_screen_excludes(&text, EXPECT_TIMEOUT),
@@ -490,25 +487,19 @@ impl Test {
             text
           };
 
-          running.write(text.as_bytes())
+          running.write(text.as_bytes());
         }
         Step::Quit => running.quit(),
         Step::Resize { cols, rows } => running.resize(rows, cols),
-        Step::Wait(duration) => {
-          thread::sleep(duration);
-          Ok(())
-        }
+        Step::Wait(duration) => thread::sleep(duration),
         Step::Write(bytes) => running.write(&bytes),
-      };
-
-      result.context(context)?;
+      }
     }
-
-    Ok(())
   }
 
-  fn status(self, expected: i32) -> Result {
-    self.validate(Mode::Noninteractive)?;
+  #[track_caller]
+  fn status(self, expected: i32) {
+    self.validate(Mode::Noninteractive);
 
     let mut command = Command::new(env!("CARGO_BIN_EXE_kotomori"));
 
@@ -527,34 +518,33 @@ impl Test {
       command.env(key, value);
     }
 
-    let output = runtime::Builder::new_current_thread()
+    let Ok(output) = runtime::Builder::new_current_thread()
       .enable_all()
-      .build()?
+      .build()
+      .unwrap()
       .block_on(async { timeout(EXPECT_TIMEOUT, command.output()).await })
-      .with_context(|| {
-        format!(
-          "timed out waiting for command with arguments {:?}",
-          self.arguments,
-        )
-      })??;
+    else {
+      panic!(
+        "timed out waiting for command with arguments {:?}",
+        self.arguments,
+      );
+    };
 
-    let stderr = str::from_utf8(&output.stderr)
-      .with_context(|| format!("invalid UTF-8 in stderr: {}", output.stderr.escape_ascii()))?;
+    let output = output.unwrap();
 
-    let stdout = str::from_utf8(&output.stdout)
-      .with_context(|| format!("invalid UTF-8 in stdout: {}", output.stdout.escape_ascii()))?;
+    let Ok(stderr) = str::from_utf8(&output.stderr) else {
+      panic!("invalid UTF-8 in stderr: {}", output.stderr.escape_ascii());
+    };
 
-    ensure!(
-      output.status.code() == Some(expected),
-      "expected exit code {expected}, got {:?}\n{stderr}",
-      output.status.code(),
-    );
+    let Ok(stdout) = str::from_utf8(&output.stdout) else {
+      panic!("invalid UTF-8 in stdout: {}", output.stdout.escape_ascii());
+    };
+
+    assert_eq!(output.status.code(), Some(expected), "{stderr}");
 
     assert_eq!(stderr, self.expected_stderr.unwrap_or_default());
 
     assert_eq!(stdout, self.expected_stdout.unwrap_or_default());
-
-    Ok(())
   }
 
   fn stderr(mut self, expected: &str) -> Self {
@@ -571,29 +561,31 @@ impl Test {
     self.type_text(text).key(Key::Enter)
   }
 
-  fn success(self) -> Result {
-    self.status(0)
+  #[track_caller]
+  fn success(self) {
+    self.status(0);
   }
 
   fn type_text(self, text: &str) -> Self {
     self.bytes(text.as_bytes())
   }
 
-  fn validate(&self, mode: Mode) -> Result {
+  #[track_caller]
+  fn validate(&self, mode: Mode) {
     match mode {
       Mode::Interactive => {
-        ensure!(
+        assert!(
           self.expected_stderr.is_none(),
-          "stderr expectations are not supported in an interactive run"
+          "stderr expectations are not supported in an interactive run",
         );
-        ensure!(
+        assert!(
           self.expected_stdout.is_none(),
-          "stdout expectations are not supported in an interactive run"
+          "stdout expectations are not supported in an interactive run",
         );
       }
       Mode::Noninteractive => {
         if let Some(step) = self.steps.first() {
-          bail!("step 1: {step:?} is not supported in a noninteractive run");
+          panic!("step 1: {step:?} is not supported in a noninteractive run");
         }
       }
     }
@@ -605,11 +597,11 @@ impl Test {
     {
       for (index, step) in self.steps.iter().enumerate().skip(index + 1) {
         match step {
-          Step::ExpectExit(_) | Step::Quit => bail!(
+          Step::ExpectExit(_) | Step::Quit => panic!(
             "step {}: termination is not allowed after an exit expectation",
             index + 1
           ),
-          Step::Paste(_) | Step::Resize { .. } | Step::Write(_) => bail!(
+          Step::Paste(_) | Step::Resize { .. } | Step::Write(_) => panic!(
             "step {}: input is not allowed after an exit expectation",
             index + 1
           ),
@@ -617,8 +609,6 @@ impl Test {
         }
       }
     }
-
-    Ok(())
   }
 
   fn wait(mut self, duration: Duration) -> Self {

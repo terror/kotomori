@@ -1,9 +1,9 @@
 use super::*;
 
 #[test]
-fn approval_prompt_approves_command() -> Result {
+fn approval_prompt_approves_command() {
   #[track_caller]
-  fn case(key: &str) -> Result {
+  fn case(key: &str) {
     Test::new()
       .model("mock:approval-required-command")
       .submit("foo")
@@ -39,18 +39,17 @@ fn approval_prompt_approves_command() -> Result {
         "
       })
       .quit()
-      .run()
-      .with_context(|| format!("approval key: {key:?}"))
+      .run();
   }
 
-  case("y")?;
-  case("Y")
+  case("y");
+  case("Y");
 }
 
 #[test]
-fn approval_prompt_denies_command() -> Result {
+fn approval_prompt_denies_command() {
   #[track_caller]
-  fn case(key: &[u8]) -> Result {
+  fn case(key: &[u8]) {
     Test::new()
       .model("mock:approval-required-command")
       .submit("foo")
@@ -78,17 +77,16 @@ fn approval_prompt_denies_command() -> Result {
         "
       })
       .quit()
-      .run()
-      .with_context(|| format!("denial key: {}", key.escape_ascii()))
+      .run();
   }
 
-  case(b"n")?;
-  case(b"N")?;
-  case(Key::Escape.bytes())
+  case(b"n");
+  case(b"N");
+  case(Key::Escape.bytes());
 }
 
 #[test]
-fn approval_prompt_escapes_control_characters() -> Result {
+fn approval_prompt_escapes_control_characters() {
   Test::new()
     .model("mock:escaped-command")
     .submit("foo")
@@ -118,17 +116,18 @@ fn approval_prompt_escapes_control_characters() -> Result {
       "
     })
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn command_output_is_limited() -> Result {
-  let directory = tempfile::tempdir()?;
+fn command_output_is_limited() {
+  let directory = tempfile::tempdir().unwrap();
 
   fs::write(
     directory.path().join("foo"),
     format!("{}\n\nbar\nbaz\nqux\n", "foo".repeat(30)),
-  )?;
+  )
+  .unwrap();
 
   let command = if cfg!(windows) { "type foo" } else { "cat foo" };
 
@@ -160,11 +159,11 @@ fn command_output_is_limited() -> Result {
       command = command,
     ))
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn ctrl_c_interrupts_active_approval() -> Result {
+fn ctrl_c_interrupts_active_approval() {
   Test::new()
     .model("mock:approval-required-command")
     .submit("foo")
@@ -193,14 +192,14 @@ fn ctrl_c_interrupts_active_approval() -> Result {
     })
     .key(Key::CtrlC)
     .expect_exit(0)
-    .run()
+    .run();
 }
 
 #[test]
-fn failed_command_reports_output() -> Result {
-  let directory = tempfile::tempdir()?;
+fn failed_command_reports_output() {
+  let directory = tempfile::tempdir().unwrap();
 
-  fs::create_dir(directory.path().join("foo"))?;
+  fs::create_dir(directory.path().join("foo")).unwrap();
 
   Test::new()
     .cwd(directory.path())
@@ -226,11 +225,11 @@ fn failed_command_reports_output() -> Result {
       mock · failed-command · \
       "
     })
-    .run()
+    .run();
 }
 
 #[test]
-fn yolo_skips_approval() -> Result {
+fn yolo_skips_approval() {
   Test::new()
     .model("mock:approval-required-command")
     .argument("--yolo")
@@ -239,5 +238,5 @@ fn yolo_skips_approval() -> Result {
     .expect_screen_contains("bar")
     .expect_screen_contains("done")
     .expect_screen_excludes("Approve echo bar?")
-    .run()
+    .run();
 }

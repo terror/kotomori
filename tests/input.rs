@@ -1,9 +1,9 @@
 use super::*;
 
 #[test]
-fn blank_submit_does_nothing() -> Result {
+fn blank_submit_does_nothing() {
   #[track_caller]
-  fn case(key: Key) -> Result {
+  fn case(key: Key) {
     Test::new()
       .model("mock:local")
       .type_text("  ")
@@ -20,17 +20,16 @@ fn blank_submit_does_nothing() -> Result {
       .key(Key::CtrlC)
       .expect_exit(0)
       .expect_screen_excludes("queued for mock:local:")
-      .run()
-      .with_context(|| format!("submission key: {key:?}"))
+      .run();
   }
 
-  case(Key::Enter)?;
-  case(Key::AltEnter)
+  case(Key::Enter);
+  case(Key::AltEnter);
 }
 
 #[cfg_attr(not(unix), ignore = "crossterm only emits paste events on Unix")]
 #[test]
-fn bracketed_paste_inserts_one_edit() -> Result {
+fn bracketed_paste_inserts_one_edit() {
   let input = indoc! {
     "
 
@@ -77,11 +76,11 @@ fn bracketed_paste_inserts_one_edit() -> Result {
       "
     })
     .quit()
-    .run()
+    .run();
 }
 
 #[test]
-fn multiline_input() -> Result {
+fn multiline_input() {
   let input = indoc! {
     "
 
@@ -117,13 +116,13 @@ fn multiline_input() -> Result {
     })
     .key(Key::Up)
     .expect_screen_contains(input)
-    .run()
+    .run();
 }
 
 #[test]
-fn submit_preserves_input_whitespace() -> Result {
+fn submit_preserves_input_whitespace() {
   #[track_caller]
-  fn case(key: Key) -> Result {
+  fn case(key: Key) {
     Test::new()
       .model("mock:local")
       .type_text("  foo")
@@ -154,10 +153,9 @@ fn submit_preserves_input_whitespace() -> Result {
         mock · local · \
         "
       })
-      .run()
-      .with_context(|| format!("submission key: {key:?}"))
+      .run();
   }
 
-  case(Key::Enter)?;
-  case(Key::AltEnter)
+  case(Key::Enter);
+  case(Key::AltEnter);
 }
