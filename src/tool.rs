@@ -1,7 +1,5 @@
 use super::*;
 
-mod command;
-
 pub(crate) use command::CommandTool;
 
 macro_rules! define_tools {
@@ -91,6 +89,8 @@ macro_rules! define_tools {
     )*
   };
 }
+
+mod command;
 
 define_tools! {
   Command(CommandTool),

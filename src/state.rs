@@ -465,6 +465,34 @@ mod tests {
     assert_eq!(state.session.transcript.entries, []);
   }
 
+  #[test]
+  fn agent_notice() {
+    let mut state = State::new(Session::new(
+      &Settings {
+        directory: "foo".into(),
+        model: "mock:local".parse().unwrap(),
+        prompt: None,
+        yolo: false,
+      },
+      0,
+    ));
+
+    state.run = Some(Run::new(0));
+
+    assert_eq!(
+      state.handle_event(Event::Agent {
+        event: AgentEvent::Notice("bar".into()),
+        run_id: 0,
+      }),
+      [],
+    );
+
+    assert_eq!(
+      state.session.transcript.entries,
+      [TranscriptEntry::Notice("bar".into())]
+    );
+  }
+
   #[tokio::test]
   async fn approval_terminal_agent_tool_result_drops_pending_request() {
     let mut state = State::new(Session::new(
@@ -665,103 +693,6 @@ mod tests {
   }
 
   #[test]
-  fn slash_input() {
-    #[track_caller]
-    fn case(input: &str, effects: &[Effect], entries: &[TranscriptEntry]) {
-      let mut state = State::new(Session::new(
-        &Settings {
-          directory: "foo".into(),
-          model: "mock:local".parse().unwrap(),
-          prompt: Some(input.into()),
-          yolo: false,
-        },
-        0,
-      ));
-
-      assert_eq!(state.handle_event(Event::Action(Action::Submit)), effects);
-      assert_eq!(state.session.transcript.entries, entries);
-    }
-
-    let message =
-      Message::User(vec![UserMessageContent::Text("/foo/bar baz".into())]);
-
-    case(
-      "/foo/bar baz",
-      &[
-        Effect::SaveSession,
-        Effect::RunAgent {
-          messages: vec![message.clone()],
-          run_id: 0,
-        },
-      ],
-      &[TranscriptEntry::Message(message)],
-    );
-
-    case(
-      "/foo bar",
-      &[],
-      &[TranscriptEntry::Notice(
-        "Unrecognized command '/foo bar'. Type \"/\" for a list of supported commands.".into(),
-      )],
-    );
-  }
-
-  #[test]
-  fn agent_notice() {
-    let mut state = State::new(Session::new(
-      &Settings {
-        directory: "foo".into(),
-        model: "mock:local".parse().unwrap(),
-        prompt: None,
-        yolo: false,
-      },
-      0,
-    ));
-
-    state.run = Some(Run::new(0));
-
-    assert_eq!(
-      state.handle_event(Event::Agent {
-        event: AgentEvent::Notice("bar".into()),
-        run_id: 0,
-      }),
-      [],
-    );
-
-    assert_eq!(
-      state.session.transcript.entries,
-      [TranscriptEntry::Notice("bar".into())]
-    );
-  }
-
-  #[test]
-  fn fork_without_messages() {
-    let mut state = State::new(Session::new(
-      &Settings {
-        directory: "foo".into(),
-        model: "mock:local".parse().unwrap(),
-        prompt: Some("/fork".into()),
-        yolo: false,
-      },
-      0,
-    ));
-
-    state
-      .session
-      .transcript
-      .push(TranscriptEntry::Notice("bar".into()));
-
-    assert_eq!(state.handle_event(Event::Action(Action::Submit)), []);
-    assert_eq!(
-      state.session.transcript.entries,
-      [
-        TranscriptEntry::Notice("bar".into()),
-        TranscriptEntry::Notice("No conversation to fork.".into()),
-      ]
-    );
-  }
-
-  #[test]
   fn error_is_not_included_in_next_request() {
     let mut state = State::new(Session::new(
       &Settings {
@@ -900,6 +831,33 @@ mod tests {
   }
 
   #[test]
+  fn fork_without_messages() {
+    let mut state = State::new(Session::new(
+      &Settings {
+        directory: "foo".into(),
+        model: "mock:local".parse().unwrap(),
+        prompt: Some("/fork".into()),
+        yolo: false,
+      },
+      0,
+    ));
+
+    state
+      .session
+      .transcript
+      .push(TranscriptEntry::Notice("bar".into()));
+
+    assert_eq!(state.handle_event(Event::Action(Action::Submit)), []);
+    assert_eq!(
+      state.session.transcript.entries,
+      [
+        TranscriptEntry::Notice("bar".into()),
+        TranscriptEntry::Notice("No conversation to fork.".into()),
+      ]
+    );
+  }
+
+  #[test]
   fn interruption_preserves_streamed_protocol() {
     let mut state = State::new(Session::new(
       &Settings {
@@ -969,6 +927,48 @@ mod tests {
         TranscriptEntry::Message(Message::Agent(content.into())),
         TranscriptEntry::Interrupted,
       ]
+    );
+  }
+
+  #[test]
+  fn slash_input() {
+    #[track_caller]
+    fn case(input: &str, effects: &[Effect], entries: &[TranscriptEntry]) {
+      let mut state = State::new(Session::new(
+        &Settings {
+          directory: "foo".into(),
+          model: "mock:local".parse().unwrap(),
+          prompt: Some(input.into()),
+          yolo: false,
+        },
+        0,
+      ));
+
+      assert_eq!(state.handle_event(Event::Action(Action::Submit)), effects);
+      assert_eq!(state.session.transcript.entries, entries);
+    }
+
+    let message =
+      Message::User(vec![UserMessageContent::Text("/foo/bar baz".into())]);
+
+    case(
+      "/foo/bar baz",
+      &[
+        Effect::SaveSession,
+        Effect::RunAgent {
+          messages: vec![message.clone()],
+          run_id: 0,
+        },
+      ],
+      &[TranscriptEntry::Message(message)],
+    );
+
+    case(
+      "/foo bar",
+      &[],
+      &[TranscriptEntry::Notice(
+        "Unrecognized command '/foo bar'. Type \"/\" for a list of supported commands.".into(),
+      )],
     );
   }
 
