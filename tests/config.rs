@@ -103,7 +103,7 @@ fn model_argument_errors() {
       .stderr(&format!(
         indoc! {
           "
-          error: invalid value '{model}' for '--model <MODEL>': {error}
+          error: invalid value '{model}' for '--model <PROVIDER:MODEL>': {error}
 
           For more information, try '--help'.
           "
