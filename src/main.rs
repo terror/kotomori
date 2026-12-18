@@ -104,7 +104,7 @@ use {
     iter::once,
     ops::Range,
     path::PathBuf,
-    process::{self, Stdio},
+    process::{ExitCode, Stdio},
     str::{self, FromStr},
     sync::{Arc, LazyLock, Mutex, OnceLock},
     thread,
@@ -248,7 +248,7 @@ pub(crate) static SYSTEM_PROMPT: LazyLock<String> =
 type AsyncCommand = tokio::process::Command;
 type Result<T = (), E = Error> = std::result::Result<T, E>;
 
-fn main() {
+fn main() -> ExitCode {
   let first_draw_started_at = Instant::now();
 
   if env::var_os("KOTOMORI_DEV").is_some() {
@@ -278,8 +278,10 @@ fn main() {
       eprintln!("{backtrace}");
     }
 
-    process::exit(1);
+    return ExitCode::FAILURE;
   }
+
+  ExitCode::SUCCESS
 }
 
 fn now() -> Result<u64> {
