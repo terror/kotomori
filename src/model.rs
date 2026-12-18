@@ -62,3 +62,34 @@ impl FromStr for Model {
     Self::new(provider, name)
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn parsing() {
+    #[track_caller]
+    fn case(s: &str, expected: &Result<Model, ModelError>) {
+      assert_eq!(&s.parse::<Model>(), expected);
+    }
+
+    case(
+      " foo : bar ",
+      &Ok(Model {
+        name: "bar".into(),
+        provider: "foo".into(),
+      }),
+    );
+    case(
+      "foo:bar:baz",
+      &Ok(Model {
+        name: "bar:baz".into(),
+        provider: "foo".into(),
+      }),
+    );
+    case("foo", &Err(ModelError::MissingSeparator));
+    case(" :bar", &Err(ModelError::EmptyProvider));
+    case("foo: ", &Err(ModelError::EmptyName));
+  }
+}

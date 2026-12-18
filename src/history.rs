@@ -61,3 +61,32 @@ impl History {
     Some(self.entries[index].clone())
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn navigation() {
+    let mut history = History::new(Vec::new());
+
+    assert_eq!(history.select_previous("foo".into()), None);
+    assert_eq!(history.select_next(), None);
+
+    history.remember("bar");
+    history.remember("baz");
+
+    assert_eq!(history.select_previous("foo".into()), Some("baz".into()));
+    assert_eq!(history.select_previous("qux".into()), Some("bar".into()));
+    assert_eq!(history.select_previous("qux".into()), None);
+    assert_eq!(history.select_next(), Some("baz".into()));
+    assert_eq!(history.select_next(), Some("foo".into()));
+    assert_eq!(history.select_next(), None);
+
+    history.select_previous("foo".into());
+    history.clear();
+
+    assert_eq!(history.select_next(), None);
+    assert_eq!(history.select_previous("foo".into()), None);
+  }
+}
