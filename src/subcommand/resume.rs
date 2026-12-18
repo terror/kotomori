@@ -7,11 +7,7 @@ pub(crate) struct Resume {
 }
 
 impl Resume {
-  pub(crate) async fn run(
-    self,
-    database: Database,
-    settings: Settings,
-  ) -> Result {
+  pub(crate) async fn run(self, database: Database, settings: Settings) -> Result {
     let sessions = database.get_sessions(&settings.directory)?;
 
     let Some(last_id) = sessions.first().map(|session| session.id) else {

@@ -10,8 +10,9 @@ impl ReasoningExt for Reasoning {
       .content
       .iter()
       .filter_map(|content| match content {
-        ReasoningContent::Text { text, .. }
-        | ReasoningContent::Summary(text) => Some(text.as_str()),
+        ReasoningContent::Text { text, .. } | ReasoningContent::Summary(text) => {
+          Some(text.as_str())
+        }
         _ => None,
       })
       .collect::<Vec<_>>()

@@ -1,8 +1,6 @@
 use super::*;
 
-pub(crate) trait ToolCall:
-  DeserializeOwned + Display + JsonSchema + Send + Sync
-{
+pub(crate) trait ToolCall: DeserializeOwned + Display + JsonSchema + Send + Sync {
   const DESCRIPTION: &'static str;
   const NAME: &'static str;
 

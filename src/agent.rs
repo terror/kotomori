@@ -11,11 +11,7 @@ pub(crate) struct Agent {
 }
 
 impl Agent {
-  async fn approval(
-    &self,
-    run_id: u64,
-    tool_call: &ToolInvocation,
-  ) -> Result<ToolApproval> {
+  async fn approval(&self, run_id: u64, tool_call: &ToolInvocation) -> Result<ToolApproval> {
     if self.settings.yolo || tool_call.kind.approval() == ApprovalPolicy::None {
       return Ok(ToolApproval::Approved);
     }
@@ -36,10 +32,7 @@ impl Agent {
     }
   }
 
-  pub(crate) fn new(
-    event_sender: UnboundedSender<Event>,
-    settings: &Settings,
-  ) -> Result<Self> {
+  pub(crate) fn new(event_sender: UnboundedSender<Event>, settings: &Settings) -> Result<Self> {
     let provider = Arc::<dyn Provider>::try_from(settings.model.clone())?;
 
     Ok(Self {
@@ -126,9 +119,7 @@ impl Agent {
       for tool_call in tool_calls {
         let result = match ToolInvocationKind::decode(tool_call.clone()) {
           Ok(invocation) => match self.approval(run_id, &invocation).await? {
-            ToolApproval::Approved => {
-              self.tool_executor.execute(&invocation.kind).await
-            }
+            ToolApproval::Approved => self.tool_executor.execute(&invocation.kind).await,
             ToolApproval::Denied => ToolResult {
               stderr: Some("permission denied".into()),
               ..Default::default()
@@ -198,9 +189,7 @@ impl Drop for Agent {
 
 #[cfg(test)]
 mod tests {
-  use {
-    super::*, serde_json::json, std::collections::VecDeque, tempfile::TempDir,
-  };
+  use {super::*, serde_json::json, std::collections::VecDeque, tempfile::TempDir};
 
   const COMMAND_OUTPUT: &str = if cfg!(windows) { "bar\r\n" } else { "bar\n" };
 
@@ -321,9 +310,7 @@ mod tests {
     assert_eq!(
       events.recv().await.unwrap(),
       Event::Agent {
-        event: AgentEvent::Message(Message::Agent(
-          vec![tool_call.clone()].into(),
-        )),
+        event: AgentEvent::Message(Message::Agent(vec![tool_call.clone()].into(),)),
         run_id: 0,
       }
     );
@@ -348,13 +335,11 @@ mod tests {
     assert_eq!(
       events.recv().await.unwrap(),
       Event::Agent {
-        event: AgentEvent::Message(Message::User(vec![
-          UserMessageContent::ToolResult {
-            call: CallId::from_wire("foo"),
-            name: ToolName::new("command").unwrap(),
-            result: tool_result.clone(),
-          }
-        ])),
+        event: AgentEvent::Message(Message::User(vec![UserMessageContent::ToolResult {
+          call: CallId::from_wire("foo"),
+          name: ToolName::new("command").unwrap(),
+          result: tool_result.clone(),
+        }])),
         run_id: 0,
       },
     );
@@ -460,10 +445,8 @@ mod tests {
 
     assert_eq!(requests.len(), 2);
 
-    let messages = serde_json::from_str::<Vec<Message>>(
-      &serde_json::to_string(&requests[1]).unwrap(),
-    )
-    .unwrap();
+    let messages =
+      serde_json::from_str::<Vec<Message>>(&serde_json::to_string(&requests[1]).unwrap()).unwrap();
 
     let request = CompletionRequest::from(&Request {
       messages: &messages,
@@ -488,8 +471,7 @@ mod tests {
       ]
     );
 
-    let events = std::iter::from_fn(|| test_agent.events.try_recv().ok())
-      .collect::<Vec<_>>();
+    let events = std::iter::from_fn(|| test_agent.events.try_recv().ok()).collect::<Vec<_>>();
 
     assert_eq!(
       events,

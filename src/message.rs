@@ -10,9 +10,9 @@ impl Message {
   pub(crate) fn has_tool_result(&self) -> bool {
     match self {
       Self::Agent(_) => false,
-      Self::User(content) => content.iter().any(|content| {
-        matches!(content, UserMessageContent::ToolResult { .. })
-      }),
+      Self::User(content) => content
+        .iter()
+        .any(|content| matches!(content, UserMessageContent::ToolResult { .. })),
     }
   }
 
@@ -36,13 +36,11 @@ impl From<&Message> for RigMessage {
           .iter()
           .map(|content| match content {
             UserMessageContent::Text(text) => UserContent::text(text.clone()),
-            UserMessageContent::ToolResult { call, name, result } => {
-              UserContent::tool_result(
-                call.clone(),
-                name.clone(),
-                vec![ToolResultContent::text(result.message_content())],
-              )
-            }
+            UserMessageContent::ToolResult { call, name, result } => UserContent::tool_result(
+              call.clone(),
+              name.clone(),
+              vec![ToolResultContent::text(result.message_content())],
+            ),
           })
           .collect(),
       },

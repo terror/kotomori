@@ -8,10 +8,7 @@ pub(crate) struct StackComponent<'a> {
 }
 
 impl<'a> StackComponent<'a> {
-  pub(crate) fn extend(
-    self,
-    components: impl IntoIterator<Item = impl Component + 'a>,
-  ) -> Self {
+  pub(crate) fn extend(self, components: impl IntoIterator<Item = impl Component + 'a>) -> Self {
     components.into_iter().fold(self, Self::push)
   }
 

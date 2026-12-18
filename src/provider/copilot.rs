@@ -42,9 +42,7 @@ pub(super) fn build(model: &Model) -> Result<Arc<dyn Provider>> {
 
   let source = ["COPILOT_GITHUB_ACCESS_TOKEN", "GITHUB_TOKEN"]
     .iter()
-    .find_map(|name| {
-      env::var(name).ok().filter(|value| !value.trim().is_empty())
-    })
+    .find_map(|name| env::var(name).ok().filter(|value| !value.trim().is_empty()))
     .map_or(AuthSource::OAuth, AuthSource::GitHubAccessToken);
 
   let token_dir = auth::default_token_dir();

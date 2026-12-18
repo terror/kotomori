@@ -35,10 +35,7 @@ mod tests {
   fn viewport_top() {
     #[track_caller]
     fn case(lines: usize, height: usize, expected: usize) {
-      let frame = Frame::new(
-        vec![String::new(); lines],
-        Dimensions { height, width: 80 },
-      );
+      let frame = Frame::new(vec![String::new(); lines], Dimensions { height, width: 80 });
 
       assert_eq!(frame.viewport_top, expected);
     }

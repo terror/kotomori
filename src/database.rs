@@ -9,11 +9,7 @@ impl Database {
   const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_initial.sql")];
   const SCHEMA_VERSION: usize = Self::MIGRATIONS.len();
 
-  pub(crate) fn fork_session(
-    &self,
-    session: &Session,
-    now: u64,
-  ) -> Result<Session> {
+  pub(crate) fn fork_session(&self, session: &Session, now: u64) -> Result<Session> {
     let transaction = self.connection.unchecked_transaction()?;
 
     self.save_session(session, now)?;
@@ -35,10 +31,7 @@ impl Database {
     })
   }
 
-  pub(crate) fn get_sessions(
-    &self,
-    directory: &Path,
-  ) -> Result<Vec<SessionSummary>> {
+  pub(crate) fn get_sessions(&self, directory: &Path) -> Result<Vec<SessionSummary>> {
     let directory = directory
       .to_str()
       .context("current directory is not valid UTF-8")?;
@@ -63,11 +56,7 @@ impl Database {
     rows.collect::<rusqlite::Result<_>>().map_err(Into::into)
   }
 
-  pub(crate) fn load_session(
-    &self,
-    id: i64,
-    settings: &Settings,
-  ) -> Result<Session> {
+  pub(crate) fn load_session(&self, id: i64, settings: &Settings) -> Result<Session> {
     self
       .connection
       .query_row(
@@ -106,18 +95,13 @@ impl Database {
       .parent()
       .context("database path has no parent directory")?;
 
-    fs::create_dir_all(directory).with_context(|| {
-      format!("failed to create state directory {}", directory.display())
-    })?;
+    fs::create_dir_all(directory)
+      .with_context(|| format!("failed to create state directory {}", directory.display()))?;
 
     Self::try_from(path)
   }
 
-  pub(crate) fn save_session(
-    &self,
-    session: &Session,
-    updated_at: u64,
-  ) -> Result<SavedSession> {
+  pub(crate) fn save_session(&self, session: &Session, updated_at: u64) -> Result<SavedSession> {
     let directory = session
       .settings
       .directory
@@ -186,11 +170,9 @@ impl TryFrom<Connection> for Database {
     connection.busy_timeout(Duration::from_secs(5))?;
     connection.pragma_update(None, "journal_mode", "WAL")?;
 
-    let transaction =
-      connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
-    let version: i64 =
-      transaction.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    let version: i64 = transaction.query_row("PRAGMA user_version", [], |row| row.get(0))?;
 
     let Ok(version) = usize::try_from(version) else {
       bail!(
@@ -206,20 +188,14 @@ impl TryFrom<Connection> for Database {
       );
     }
 
-    for (version, migration) in
-      Self::MIGRATIONS.iter().enumerate().skip(version)
-    {
+    for (version, migration) in Self::MIGRATIONS.iter().enumerate().skip(version) {
       let version = version + 1;
 
-      transaction.execute_batch(migration).with_context(|| {
-        format!("failed to apply database migration {version}")
-      })?;
+      transaction
+        .execute_batch(migration)
+        .with_context(|| format!("failed to apply database migration {version}"))?;
 
-      transaction.pragma_update(
-        None,
-        "user_version",
-        i64::try_from(version)?,
-      )?;
+      transaction.pragma_update(None, "user_version", i64::try_from(version)?)?;
     }
 
     transaction.commit()?;
@@ -241,10 +217,8 @@ impl TryFrom<&Path> for Database {
       fs::set_permissions(directory, fs::Permissions::from_mode(0o700))?;
     }
 
-    let database =
-      Self::try_from(Connection::open(path)?).with_context(|| {
-        format!("failed to open database `{}`", path.display())
-      })?;
+    let database = Self::try_from(Connection::open(path)?)
+      .with_context(|| format!("failed to open database `{}`", path.display()))?;
 
     #[cfg(unix)]
     {
@@ -261,8 +235,7 @@ mod tests {
 
   #[test]
   fn save_session_rejects_out_of_range_timestamps() {
-    let database =
-      Database::try_from(Connection::open_in_memory().unwrap()).unwrap();
+    let database = Database::try_from(Connection::open_in_memory().unwrap()).unwrap();
 
     let timestamp = u64::try_from(i64::MAX).unwrap() + 1;
 
@@ -301,8 +274,7 @@ mod tests {
 
   #[test]
   fn save_session_round_trips() {
-    let database =
-      Database::try_from(Connection::open_in_memory().unwrap()).unwrap();
+    let database = Database::try_from(Connection::open_in_memory().unwrap()).unwrap();
 
     let timestamp = u64::try_from(i64::MAX).unwrap();
 
@@ -343,9 +315,9 @@ mod tests {
         model: "mock:bar".parse().unwrap(),
         ..session.settings
       },
-      transcript: Transcript::new(vec![TranscriptEntry::Message(
-        Message::User(vec![UserMessageContent::Text("foo".into())]),
-      )]),
+      transcript: Transcript::new(vec![TranscriptEntry::Message(Message::User(vec![
+        UserMessageContent::Text("foo".into()),
+      ]))]),
       ..session
     };
 
@@ -395,8 +367,7 @@ mod tests {
 
   #[test]
   fn session_reads_reject_invalid_models() {
-    let database =
-      Database::try_from(Connection::open_in_memory().unwrap()).unwrap();
+    let database = Database::try_from(Connection::open_in_memory().unwrap()).unwrap();
 
     let settings = Settings {
       directory: "foo".into(),
@@ -439,8 +410,7 @@ mod tests {
     };
 
     for (created_at, updated_at, index) in [(-1, 0, 1), (0, -1, 2)] {
-      let database =
-        Database::try_from(Connection::open_in_memory().unwrap()).unwrap();
+      let database = Database::try_from(Connection::open_in_memory().unwrap()).unwrap();
 
       database
         .connection
@@ -459,9 +429,7 @@ mod tests {
 
       assert_eq!(
         format!("{:#}", database.load_session(1, &settings).unwrap_err()),
-        format!(
-          "failed to load session `1`: Integer -1 out of range at index {index}"
-        ),
+        format!("failed to load session `1`: Integer -1 out of range at index {index}"),
       );
 
       if updated_at < 0 {

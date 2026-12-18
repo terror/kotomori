@@ -33,16 +33,14 @@ impl Transcript {
           })
         })
         .map(|call| {
-          TranscriptEntry::Message(Message::User(vec![
-            UserMessageContent::ToolResult {
-              call: call.id.clone(),
-              name: call.function.name.clone(),
-              result: ToolResult {
-                stderr: Some("interrupted".into()),
-                ..Default::default()
-              },
+          TranscriptEntry::Message(Message::User(vec![UserMessageContent::ToolResult {
+            call: call.id.clone(),
+            name: call.function.name.clone(),
+            result: ToolResult {
+              stderr: Some("interrupted".into()),
+              ..Default::default()
             },
-          ]))
+          }]))
         })
         .collect::<Vec<_>>(),
     );
@@ -71,9 +69,9 @@ impl Transcript {
           (!message.content.is_empty()).then_some(Message::Agent(message))
         }
         TranscriptEntry::Message(message) => Some(message.clone()),
-        TranscriptEntry::Error(_)
-        | TranscriptEntry::Interrupted
-        | TranscriptEntry::Notice(_) => None,
+        TranscriptEntry::Error(_) | TranscriptEntry::Interrupted | TranscriptEntry::Notice(_) => {
+          None
+        }
       })
       .collect()
   }
@@ -86,10 +84,7 @@ impl Transcript {
     self.entries.push(entry);
   }
 
-  pub(crate) fn push_many(
-    &mut self,
-    entries: impl IntoIterator<Item = TranscriptEntry>,
-  ) {
+  pub(crate) fn push_many(&mut self, entries: impl IntoIterator<Item = TranscriptEntry>) {
     self.entries.extend(entries);
   }
 }
@@ -145,9 +140,7 @@ mod tests {
     let mut transcript = Transcript::default();
 
     transcript.push_many([
-      TranscriptEntry::Message(Message::User(vec![UserMessageContent::Text(
-        "foo".into(),
-      )])),
+      TranscriptEntry::Message(Message::User(vec![UserMessageContent::Text("foo".into())])),
       TranscriptEntry::Error("bar".into()),
       TranscriptEntry::Interrupted,
       TranscriptEntry::Notice("baz".into()),

@@ -8,8 +8,8 @@ pub(crate) struct GutterComponent<C> {
 
 impl<C: Component> Component for GutterComponent<C> {
   fn render(&self, width: u16) -> Vec<LineComponent> {
-    let content_width = width
-      .saturating_sub(u16::try_from(self.gutter.width()).unwrap_or(u16::MAX));
+    let content_width =
+      width.saturating_sub(u16::try_from(self.gutter.width()).unwrap_or(u16::MAX));
 
     let gutter = self.gutter.clip_end(width);
 
@@ -52,10 +52,7 @@ mod tests {
   fn wraps_lines_with_a_styled_gutter() {
     assert_eq!(
       LinesComponent::raw(["foobar"])
-        .gutter(
-          LineComponent::styled("│", Style::Accent)
-            .append(Span::styled(" ", Style::Muted)),
-        )
+        .gutter(LineComponent::styled("│", Style::Accent).append(Span::styled(" ", Style::Muted)),)
         .render(5),
       [
         LineComponent::from([

@@ -93,11 +93,7 @@ impl State {
     Vec::new()
   }
 
-  fn handle_command(
-    &mut self,
-    command: Command,
-    arguments: &str,
-  ) -> Vec<Effect> {
+  fn handle_command(&mut self, command: Command, arguments: &str) -> Vec<Effect> {
     let effects = match command {
       Command::Clear => {
         self.composer.clear_history();
@@ -157,8 +153,7 @@ impl State {
 
           Vec::new()
         } else {
-          let title =
-            arguments.split_whitespace().collect::<Vec<_>>().join(" ");
+          let title = arguments.split_whitespace().collect::<Vec<_>>().join(" ");
 
           self
             .session
@@ -230,9 +225,9 @@ impl State {
         Ok(()) => self.session.transcript.push(TranscriptEntry::Notice(
           "Copied last assistant response to clipboard.".into(),
         )),
-        Err(error) => self.session.transcript.push(TranscriptEntry::Error(
-          format!("failed to copy response to clipboard: {error}"),
-        )),
+        Err(error) => self.session.transcript.push(TranscriptEntry::Error(format!(
+          "failed to copy response to clipboard: {error}"
+        ))),
       },
       Event::Error(error) => {
         let effects = if self.run.is_some() {
@@ -262,9 +257,9 @@ impl State {
 
           self.queued_inputs.clear();
         }
-        Err(error) => self.session.transcript.push(TranscriptEntry::Error(
-          format!("failed to fork session: {error}"),
-        )),
+        Err(error) => self.session.transcript.push(TranscriptEntry::Error(format!(
+          "failed to fork session: {error}"
+        ))),
       },
       Event::SessionSaved(result) => match result {
         Ok(saved) => {
@@ -272,9 +267,9 @@ impl State {
           self.session.title = saved.title;
           self.session.updated_at = saved.updated_at;
         }
-        Err(error) => self.session.transcript.push(TranscriptEntry::Error(
-          format!("failed to save session: {error}"),
-        )),
+        Err(error) => self.session.transcript.push(TranscriptEntry::Error(format!(
+          "failed to save session: {error}"
+        ))),
       },
       Event::Tick(elapsed) => {
         if let Some(run) = &mut self.run {
@@ -369,14 +364,12 @@ impl State {
     let input = self.composer.input_text();
     let trimmed = input.trim();
 
-    if let Some((command, arguments)) =
-      Command::from_input(trimmed).or_else(|| {
-        self
-          .composer
-          .selected_command()
-          .map(|command| (command, ""))
-      })
-    {
+    if let Some((command, arguments)) = Command::from_input(trimmed).or_else(|| {
+      self
+        .composer
+        .selected_command()
+        .map(|command| (command, ""))
+    }) {
       return self.handle_command(command, arguments);
     }
 
@@ -387,9 +380,12 @@ impl State {
         .is_some_and(|name| !name.contains('/'))
     }) {
       if trimmed.len() > 1 {
-        self.session.transcript.push(TranscriptEntry::Notice(format!(
-          "Unrecognized command '{trimmed}'. Type \"/\" for a list of supported commands."
-        )));
+        self
+          .session
+          .transcript
+          .push(TranscriptEntry::Notice(format!(
+            "Unrecognized command '{trimmed}'. Type \"/\" for a list of supported commands."
+          )));
       }
 
       return Vec::new();
@@ -446,13 +442,11 @@ mod tests {
       AgentEvent::Message(Message::Agent(
         vec![AssistantContent::ToolCall(invocation.protocol)].into(),
       )),
-      AgentEvent::Message(Message::User(vec![
-        UserMessageContent::ToolResult {
-          call: CallId::from_wire("foo"),
-          name: ToolName::new("command").unwrap(),
-          result: ToolResult::default(),
-        },
-      ])),
+      AgentEvent::Message(Message::User(vec![UserMessageContent::ToolResult {
+        call: CallId::from_wire("foo"),
+        name: ToolName::new("command").unwrap(),
+        result: ToolResult::default(),
+      }])),
       AgentEvent::Done,
     ] {
       assert_eq!(
@@ -505,15 +499,14 @@ mod tests {
       0,
     ));
 
-    let (request, response_receiver) =
-      ApprovalRequest::new(ToolInvocation::new(
-        "foo",
-        ToolInvocationKind::Command(CommandTool {
-          command: "bar".into(),
-          cwd: None,
-          timeout_seconds: None,
-        }),
-      ));
+    let (request, response_receiver) = ApprovalRequest::new(ToolInvocation::new(
+      "foo",
+      ToolInvocationKind::Command(CommandTool {
+        command: "bar".into(),
+        cwd: None,
+        timeout_seconds: None,
+      }),
+    ));
 
     state.run = Some(Run {
       approval: Some(request),
@@ -521,16 +514,14 @@ mod tests {
     });
 
     state.handle_event(Event::Agent {
-      event: AgentEvent::Message(Message::User(vec![
-        UserMessageContent::ToolResult {
-          call: CallId::from_wire("foo"),
-          name: ToolName::new("command").unwrap(),
-          result: ToolResult {
-            content: Some("bar".into()),
-            ..Default::default()
-          },
+      event: AgentEvent::Message(Message::User(vec![UserMessageContent::ToolResult {
+        call: CallId::from_wire("foo"),
+        name: ToolName::new("command").unwrap(),
+        result: ToolResult {
+          content: Some("bar".into()),
+          ..Default::default()
         },
-      ])),
+      }])),
       run_id: 0,
     });
 
@@ -550,15 +541,14 @@ mod tests {
       0,
     ));
 
-    let (request, response_receiver) =
-      ApprovalRequest::new(ToolInvocation::new(
-        "foo",
-        ToolInvocationKind::Command(CommandTool {
-          command: "bar".into(),
-          cwd: None,
-          timeout_seconds: None,
-        }),
-      ));
+    let (request, response_receiver) = ApprovalRequest::new(ToolInvocation::new(
+      "foo",
+      ToolInvocationKind::Command(CommandTool {
+        command: "bar".into(),
+        cwd: None,
+        timeout_seconds: None,
+      }),
+    ));
 
     state.run = Some(Run {
       approval: Some(request),
@@ -672,13 +662,12 @@ mod tests {
 
     let mut state = State::new(session);
 
-    let messages =
-      once(Message::User(vec![UserMessageContent::Text("foo".into())]))
-        .chain(messages)
-        .chain(once(Message::User(vec![UserMessageContent::Text(
-          "foo".into(),
-        )])))
-        .collect();
+    let messages = once(Message::User(vec![UserMessageContent::Text("foo".into())]))
+      .chain(messages)
+      .chain(once(Message::User(vec![UserMessageContent::Text(
+        "foo".into(),
+      )])))
+      .collect();
 
     assert_eq!(
       state.handle_event(Event::Action(Action::Submit)),
@@ -709,9 +698,7 @@ mod tests {
       vec![
         Effect::SaveSession,
         Effect::RunAgent {
-          messages: vec![Message::User(vec![UserMessageContent::Text(
-            "foo".into()
-          )])],
+          messages: vec![Message::User(vec![UserMessageContent::Text("foo".into())])],
           run_id: 0,
         }
       ]
@@ -948,8 +935,7 @@ mod tests {
       assert_eq!(state.session.transcript.entries, entries);
     }
 
-    let message =
-      Message::User(vec![UserMessageContent::Text("/foo/bar baz".into())]);
+    let message = Message::User(vec![UserMessageContent::Text("/foo/bar baz".into())]);
 
     case(
       "/foo/bar baz",
@@ -1022,16 +1008,14 @@ mod tests {
       AgentEvent::Message(Message::Agent(
         vec![AssistantContent::ToolCall(invocation.protocol)].into(),
       )),
-      AgentEvent::Message(Message::User(vec![
-        UserMessageContent::ToolResult {
-          call: CallId::from_wire("stale"),
-          name: ToolName::new("command").unwrap(),
-          result: ToolResult {
-            content: Some("stale".into()),
-            ..Default::default()
-          },
+      AgentEvent::Message(Message::User(vec![UserMessageContent::ToolResult {
+        call: CallId::from_wire("stale"),
+        name: ToolName::new("command").unwrap(),
+        result: ToolResult {
+          content: Some("stale".into()),
+          ..Default::default()
         },
-      ])),
+      }])),
       AgentEvent::ToolApprovalRequest(request),
       AgentEvent::Error("stale".into()),
       AgentEvent::Done,
@@ -1107,9 +1091,9 @@ mod tests {
         id: Some(2),
         settings,
         title: Some("bar".into()),
-        transcript: Transcript::new(vec![TranscriptEntry::Message(
-          Message::User(vec![UserMessageContent::Text("bar".into())]),
-        )]),
+        transcript: Transcript::new(vec![TranscriptEntry::Message(Message::User(vec![
+          UserMessageContent::Text("bar".into())
+        ]),)]),
         updated_at: 3,
       }
     );
@@ -1179,8 +1163,7 @@ mod tests {
 
       let mut state = State::new(Session::new(&settings, 0));
 
-      let reasoning =
-        Reasoning::new_with_signature("foo", Some("bar".into())).sealed("foo");
+      let reasoning = Reasoning::new_with_signature("foo", Some("bar".into())).sealed("foo");
 
       let mut run = Run::new(0);
 

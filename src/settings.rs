@@ -29,9 +29,9 @@ impl Settings {
       None => env::current_dir().context("failed to read current directory")?,
     };
 
-    let directory = directory.canonicalize().with_context(|| {
-      format!("failed to resolve directory `{}`", directory.display())
-    })?;
+    let directory = directory
+      .canonicalize()
+      .with_context(|| format!("failed to resolve directory `{}`", directory.display()))?;
 
     if !directory.is_dir() {
       bail!("`{}` is not a directory", directory.display());

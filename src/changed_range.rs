@@ -7,16 +7,11 @@ pub(crate) struct ChangedRange {
 }
 
 impl ChangedRange {
-  pub(crate) fn between(
-    previous: &[impl AsRef<str>],
-    next: &[impl AsRef<str>],
-  ) -> Option<Self> {
+  pub(crate) fn between(previous: &[impl AsRef<str>], next: &[impl AsRef<str>]) -> Option<Self> {
     let len = previous.len().max(next.len());
 
-    let changed = |index| {
-      previous.get(index).map(AsRef::as_ref)
-        != next.get(index).map(AsRef::as_ref)
-    };
+    let changed =
+      |index| previous.get(index).map(AsRef::as_ref) != next.get(index).map(AsRef::as_ref);
 
     Some(Self {
       first: (0..len).find(|&index| changed(index))?,
@@ -48,10 +43,7 @@ mod tests {
   #[test]
   fn between_detects_changed_middle_span() {
     assert_eq!(
-      ChangedRange::between(
-        &["foo", "bar", "baz", "qux"],
-        &["foo", "bob", "rob", "qux"],
-      ),
+      ChangedRange::between(&["foo", "bar", "baz", "qux"], &["foo", "bob", "rob", "qux"],),
       Some(ChangedRange { first: 1, last: 2 }),
     );
   }
@@ -75,10 +67,7 @@ mod tests {
   #[test]
   fn between_detects_disjoint_changes_as_one_span() {
     assert_eq!(
-      ChangedRange::between(
-        &["foo", "bar", "baz", "qux"],
-        &["bob", "bar", "baz", "rob"],
-      ),
+      ChangedRange::between(&["foo", "bar", "baz", "qux"], &["bob", "bar", "baz", "rob"],),
       Some(ChangedRange { first: 0, last: 3 }),
     );
   }

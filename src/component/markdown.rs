@@ -21,9 +21,7 @@ impl Component for MarkdownComponent<'_> {
         line
           .spans
           .into_iter()
-          .map(|span| {
-            Span::styled(span.content, style.patch(span.style).into())
-          })
+          .map(|span| Span::styled(span.content, style.patch(span.style).into()))
           .collect::<LineComponent>()
           .render(width)
       })
@@ -118,10 +116,7 @@ mod tests {
           Span::raw(" "),
           Span::styled(
             "qux",
-            Style::Markdown(
-              anstyle::Style::new()
-                .fg_color(Some(anstyle::AnsiColor::Cyan.into()))
-            )
+            Style::Markdown(anstyle::Style::new().fg_color(Some(anstyle::AnsiColor::Cyan.into())))
           ),
         ]),
       ],

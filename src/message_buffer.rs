@@ -130,10 +130,7 @@ mod tests {
     );
 
     let text = AssistantContent::Text(Text {
-      additional_params: AdditionalParams::from_entries([(
-        "foo",
-        json!("bar"),
-      )]),
+      additional_params: AdditionalParams::from_entries([("foo", json!("bar"))]),
       text: "bazqux".into(),
     });
 
@@ -247,10 +244,7 @@ mod tests {
     );
 
     assert_eq!(
-      serde_json::from_str::<MessageBuffer>(
-        &serde_json::to_string(&buffer).unwrap()
-      )
-      .unwrap(),
+      serde_json::from_str::<MessageBuffer>(&serde_json::to_string(&buffer).unwrap()).unwrap(),
       buffer,
     );
 

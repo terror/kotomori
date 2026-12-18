@@ -13,9 +13,7 @@ pub(super) struct Rig {
 }
 
 impl Rig {
-  pub(super) fn build(
-    model: impl Into<DynModel<Completion>>,
-  ) -> Arc<dyn Provider> {
+  pub(super) fn build(model: impl Into<DynModel<Completion>>) -> Arc<dyn Provider> {
     Arc::new(Self {
       model: model.into(),
     })
@@ -53,12 +51,10 @@ impl Provider for Rig {
             delta: text,
             index: part.index(),
           },
-          StreamEvent::Reasoning { part, text } => {
-            MessageUpdate::ReasoningDelta {
-              delta: text,
-              index: part.index(),
-            }
-          }
+          StreamEvent::Reasoning { part, text } => MessageUpdate::ReasoningDelta {
+            delta: text,
+            index: part.index(),
+          },
           StreamEvent::End { part, content } => MessageUpdate::Content {
             content,
             index: part.index(),

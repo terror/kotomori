@@ -92,8 +92,7 @@ mod tests {
   fn preserves_label_styles() {
     assert_eq!(
       TextFieldComponent {
-        label: LineComponent::styled("foo", Style::Accent)
-          .append(Span::styled(": ", Style::Muted)),
+        label: LineComponent::styled("foo", Style::Accent).append(Span::styled(": ", Style::Muted)),
         value: "foobar"
       }
       .render(9),

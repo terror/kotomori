@@ -34,8 +34,7 @@ impl LineComponent {
 
     let text = self.text();
 
-    let start =
-      text.len() - Self::fitting_length(Self::graphemes(&text).rev(), width);
+    let start = text.len() - Self::fitting_length(Self::graphemes(&text).rev(), width);
 
     self.slice(start..text.len())
   }
@@ -54,10 +53,7 @@ impl LineComponent {
       .append(Span::raw(".".repeat(usize::from(width.min(3)))))
   }
 
-  fn fitting_length(
-    graphemes: impl Iterator<Item = (Range<usize>, usize)>,
-    width: u16,
-  ) -> usize {
+  fn fitting_length(graphemes: impl Iterator<Item = (Range<usize>, usize)>, width: u16) -> usize {
     let mut remaining = usize::from(width);
 
     graphemes
@@ -74,9 +70,7 @@ impl LineComponent {
       .sum()
   }
 
-  fn graphemes(
-    text: &str,
-  ) -> impl DoubleEndedIterator<Item = (Range<usize>, usize)> {
+  fn graphemes(text: &str) -> impl DoubleEndedIterator<Item = (Range<usize>, usize)> {
     text.grapheme_indices(true).map(|(index, grapheme)| {
       (
         index..index + grapheme.len(),
@@ -139,9 +133,7 @@ impl LineComponent {
     match self.spans.as_slice() {
       [] => Cow::Borrowed(""),
       [span] => Cow::Borrowed(&span.text),
-      spans => {
-        Cow::Owned(spans.iter().map(|span| span.text.as_str()).collect())
-      }
+      spans => Cow::Owned(spans.iter().map(|span| span.text.as_str()).collect()),
     }
   }
 
@@ -298,8 +290,7 @@ mod tests {
   #[test]
   fn displays_escaped_control_characters_inside_style() {
     assert_eq!(
-      LineComponent::from([Span::styled("\x1b[31mfoo", Style::Accent)])
-        .to_string(),
+      LineComponent::from([Span::styled("\x1b[31mfoo", Style::Accent)]).to_string(),
       "\x1b[36;1m\\u{1b}[31mfoo\x1b[0m",
     );
   }
@@ -391,8 +382,8 @@ mod tests {
 
   #[test]
   fn rendering_keeps_graphemes_across_style_boundaries() {
-    let emoji = LineComponent::styled("👩", Style::Accent)
-      .append(Span::styled("\u{200d}💻", Style::Muted));
+    let emoji =
+      LineComponent::styled("👩", Style::Accent).append(Span::styled("\u{200d}💻", Style::Muted));
 
     assert_eq!(
       LineComponent::styled("foo", Style::Accent)

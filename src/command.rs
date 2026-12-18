@@ -30,8 +30,7 @@ impl Command {
   pub(crate) fn from_input(input: &str) -> Option<(Self, &str)> {
     let input = input.strip_prefix('/')?;
 
-    let (name, arguments) =
-      input.split_once(char::is_whitespace).unwrap_or((input, ""));
+    let (name, arguments) = input.split_once(char::is_whitespace).unwrap_or((input, ""));
 
     let (command, arguments) = (
       Self::iter().find(|command| command.name() == name)?,
