@@ -1097,7 +1097,7 @@ mod tests {
         updated_at: 3,
       }
     );
-    assert_eq!(state.session.settings.directory, Path::new("foo"));
+    assert_eq!(state.session.settings.directory, "foo");
   }
 
   #[test]

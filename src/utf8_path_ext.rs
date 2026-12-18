@@ -1,21 +1,21 @@
 use super::*;
 
-pub(crate) trait PathExt {
-  fn clean(&self) -> PathBuf;
+pub(crate) trait Utf8PathExt {
+  fn clean(&self) -> Utf8PathBuf;
 }
 
-impl PathExt for Path {
-  fn clean(&self) -> PathBuf {
+impl Utf8PathExt for Utf8Path {
+  fn clean(&self) -> Utf8PathBuf {
     let mut components = Vec::new();
 
     for component in self.components() {
       match component {
-        Component::CurDir => {}
-        Component::ParentDir => match components.last() {
-          Some(Component::Normal(_)) => {
+        Utf8Component::CurDir => {}
+        Utf8Component::ParentDir => match components.last() {
+          Some(Utf8Component::Normal(_)) => {
             components.pop();
           }
-          Some(Component::RootDir) => {}
+          Some(Utf8Component::RootDir) => {}
           _ => components.push(component),
         },
         _ => components.push(component),
@@ -23,7 +23,7 @@ impl PathExt for Path {
     }
 
     if components.is_empty() {
-      components.push(Component::CurDir);
+      components.push(Utf8Component::CurDir);
     }
 
     components.into_iter().collect()
@@ -40,10 +40,7 @@ mod tests {
     fn case(path: &str, expected: &str) {
       let expected = expected.replace('/', MAIN_SEPARATOR_STR);
 
-      assert_eq!(
-        Path::new(path).clean().as_os_str(),
-        Path::new(&expected).as_os_str(),
-      );
+      assert_eq!(Utf8Path::new(path).clean().as_str(), expected);
     }
 
     case("", ".");

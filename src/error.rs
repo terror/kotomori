@@ -3,10 +3,10 @@ use super::*;
 #[derive(Debug, Snafu)]
 #[snafu(context(suffix(false)), visibility(pub(crate)))]
 pub(crate) enum Error {
-  #[snafu(display("failed to read `{}`", path.display()))]
+  #[snafu(display("failed to read `{path}`"))]
   AgentsRead {
     backtrace: Option<Backtrace>,
-    path: PathBuf,
+    path: Utf8PathBuf,
     source: io::Error,
   },
   #[snafu(display("system clock is before the unix epoch"))]
@@ -24,34 +24,29 @@ pub(crate) enum Error {
     backtrace: Option<Backtrace>,
     source: io::Error,
   },
-  #[snafu(display("failed to open database `{}`", path.display()))]
+  #[snafu(display("failed to open database `{path}`"))]
   DatabaseOpen {
     backtrace: Option<Backtrace>,
-    path: PathBuf,
+    path: Utf8PathBuf,
     source: SchemaError,
   },
-  #[snafu(display("database path `{}` has no parent directory", path.display()))]
+  #[snafu(display("database path `{path}` has no parent directory"))]
   DatabaseParent {
     backtrace: Option<Backtrace>,
-    path: PathBuf,
+    path: Utf8PathBuf,
   },
   #[cfg_attr(not(unix), expect(dead_code))]
-  #[snafu(display("failed to set permissions on `{}`", path.display()))]
+  #[snafu(display("failed to set permissions on `{path}`"))]
   DatabasePermissions {
     backtrace: Option<Backtrace>,
-    path: PathBuf,
+    path: Utf8PathBuf,
     source: io::Error,
   },
-  #[snafu(display("failed to resolve directory `{}`", path.display()))]
+  #[snafu(display("failed to resolve directory `{path}`"))]
   DirectoryResolve {
     backtrace: Option<Backtrace>,
-    path: PathBuf,
+    path: Utf8PathBuf,
     source: io::Error,
-  },
-  #[snafu(display("directory `{}` is not valid UTF-8", path.display()))]
-  DirectoryUnicode {
-    backtrace: Option<Backtrace>,
-    path: PathBuf,
   },
   #[snafu(display("event channel closed"))]
   EventChannelClosed { backtrace: Option<Backtrace> },
@@ -67,8 +62,13 @@ pub(crate) enum Error {
     backtrace: Option<Backtrace>,
     source: ModelError,
   },
-  #[snafu(display("`{}` is not a directory", path.display()))]
+  #[snafu(display("`{path}` is not a directory"))]
   NotDirectory {
+    backtrace: Option<Backtrace>,
+    path: Utf8PathBuf,
+  },
+  #[snafu(display("path `{}` is not valid UTF-8", path.display()))]
+  PathUnicode {
     backtrace: Option<Backtrace>,
     path: PathBuf,
   },
@@ -124,10 +124,10 @@ pub(crate) enum Error {
     backtrace: Option<Backtrace>,
     source: rusqlite::Error,
   },
-  #[snafu(display("failed to create state directory `{}`", path.display()))]
+  #[snafu(display("failed to create state directory `{path}`"))]
   StateDirectory {
     backtrace: Option<Backtrace>,
-    path: PathBuf,
+    path: Utf8PathBuf,
     source: io::Error,
   },
   #[snafu(display("failed to enable bracketed paste"))]

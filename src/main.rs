@@ -8,6 +8,7 @@ use {
   approval_policy::ApprovalPolicy,
   approval_request::ApprovalRequest,
   arguments::Arguments,
+  camino::{Utf8Component, Utf8Path, Utf8PathBuf},
   changed_range::ChangedRange,
   clap::{Args, Parser},
   clipboard::Clipboard,
@@ -52,7 +53,6 @@ use {
   model_error::ModelError,
   options::Options,
   patch::Patch,
-  path_ext::PathExt,
   process_wrap::tokio::{ChildWrapper, CommandWrap, KillOnDrop},
   provider::Provider,
   provider_sink::ProviderSink,
@@ -103,7 +103,7 @@ use {
     io::{self, BufWriter, Stdout, Write},
     iter::once,
     ops::Range,
-    path::{Component, Path, PathBuf},
+    path::PathBuf,
     process::{self, Stdio},
     str::{self, FromStr},
     sync::{Arc, LazyLock, Mutex, OnceLock},
@@ -138,6 +138,7 @@ use {
   unicode_segmentation::UnicodeSegmentation,
   unicode_width::UnicodeWidthStr,
   user_message_content::UserMessageContent,
+  utf8_path_ext::Utf8PathExt,
   write_ext::WriteExt,
 };
 
@@ -202,7 +203,6 @@ mod model;
 mod model_error;
 mod options;
 mod patch;
-mod path_ext;
 mod provider;
 mod provider_sink;
 mod reasoning_ext;
@@ -237,6 +237,7 @@ mod transcript;
 mod transcript_block;
 mod transcript_entry;
 mod user_message_content;
+mod utf8_path_ext;
 mod write_ext;
 
 static FIRST_DRAW_STARTED_AT: OnceLock<Instant> = OnceLock::new();

@@ -4,8 +4,9 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub(crate) struct CommandTool {
   pub(crate) command: String,
+  #[schemars(with = "Option<String>")]
   #[serde(skip_serializing_if = "Option::is_none")]
-  pub(crate) cwd: Option<PathBuf>,
+  pub(crate) cwd: Option<Utf8PathBuf>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub(crate) timeout_seconds: Option<u64>,
 }
@@ -37,7 +38,7 @@ impl ToolCall for CommandTool {
     self
       .cwd
       .as_ref()
-      .map(|cwd| ("cwd", cwd.display().to_string()))
+      .map(|cwd| ("cwd", cwd.to_string()))
       .into_iter()
       .chain(
         self

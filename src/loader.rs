@@ -2,7 +2,7 @@ use super::*;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Loader {
-  pub(crate) cwd: PathBuf,
+  pub(crate) cwd: Utf8PathBuf,
 }
 
 impl Loader {
@@ -30,13 +30,13 @@ impl Loader {
       .map(|path| {
         let contents = fs::read_to_string(&path).context(error::AgentsRead { path: &path })?;
 
-        Ok(format!("{}:\n{}", path.display(), contents.trim_end()))
+        Ok(format!("{path}:\n{}", contents.trim_end()))
       })
       .collect::<Result<Vec<_>>>()
       .map(|agents| agents.join("\n\n"))
   }
 
-  pub(crate) fn new(cwd: impl Into<PathBuf>) -> Self {
+  pub(crate) fn new(cwd: impl Into<Utf8PathBuf>) -> Self {
     Self { cwd: cwd.into() }
   }
 }
@@ -57,7 +57,7 @@ mod tests {
       },
     };
 
-    let root = directory.path();
+    let root = Utf8Path::from_path(directory.path()).unwrap();
     let child = root.join("foo").join("bar");
 
     let root_agents = root.join(Loader::AGENTS);
@@ -65,11 +65,7 @@ mod tests {
 
     assert_eq!(
       Loader::new(child).load().unwrap(),
-      format!(
-        "{}:\nfoo\n\n{}:\nbar",
-        root_agents.display(),
-        child_agents.display(),
-      ),
+      format!("{root_agents}:\nfoo\n\n{child_agents}:\nbar"),
     );
   }
 }

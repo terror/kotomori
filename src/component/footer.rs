@@ -2,7 +2,7 @@ use super::*;
 
 #[derive(Debug)]
 pub(crate) struct FooterComponent<'a> {
-  pub(crate) directory: &'a Path,
+  pub(crate) directory: &'a Utf8Path,
   pub(crate) model: &'a Model,
 }
 
@@ -29,7 +29,7 @@ mod tests {
   fn rendering() {
     assert_eq!(
       FooterComponent {
-        directory: &PathBuf::from("baz"),
+        directory: Utf8Path::new("baz"),
         model: &Model::new("foo", "bar").unwrap()
       }
       .render(80),

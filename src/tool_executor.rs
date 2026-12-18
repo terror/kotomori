@@ -3,7 +3,7 @@ use super::*;
 #[derive(Clone, Debug)]
 pub(crate) struct ToolExecutor {
   pub(crate) command_executor: CommandExecutor,
-  pub(crate) directory: PathBuf,
+  pub(crate) directory: Utf8PathBuf,
 }
 
 impl ToolExecutor {
@@ -27,7 +27,7 @@ impl ToolExecutor {
         command.current_dir(
           self
             .directory
-            .join(tool.cwd.as_deref().unwrap_or(Path::new("."))),
+            .join(tool.cwd.as_deref().unwrap_or(Utf8Path::new("."))),
         );
 
         self
@@ -45,7 +45,7 @@ mod tests {
 
   #[tokio::test]
   async fn execute_uses_context_directory() {
-    let directory = tempfile::tempdir().unwrap();
+    let directory = camino_tempfile::tempdir().unwrap();
 
     fs::create_dir(directory.path().join("foo")).unwrap();
 
